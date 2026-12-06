@@ -10,18 +10,20 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="stylesheet" href="css/style.css">
 </head>
-<body>
+<body class="boot">
 <header class="panel">
-  <div class="brand"><div class="logo"><img src="img/logo.png" alt="شعار أمانة المدينة المنورة"></div><div><h1>لوحة متابعة النقاط الحرجة – أمانة منطقة المدينة المنورة 2027م</h1><small>اضغط على أي قطاع أو مستوى خطورة لإظهار النقاط أو إخفائها على الخريطة والرسوم البيانية</small></div></div>
+  <div class="brand"><div class="logo"><img src="img/logo.png" alt="شعار أمانة المدينة المنورة"></div><div><h1>لوحة متابعة النقاط الحرجة – أمانة منطقة المدينة المنورة 2027م</h1><small>اضغط على أي قطاع أو مستوى خطورة أو جزء من الرسوم لعرض البيانات المرتبطة به</small></div></div>
   <div class="kpis">
     <div class="kpi"><b id="k1">0</b><span>إجمالي النقاط المعروضة</span></div>
     <div class="kpi"><b id="k2" style="color:var(--hi)">0</b><span>عالية الخطورة</span></div>
     <div class="kpi"><b id="k3">0%</b><span>نسبة العالية</span></div>
-    <div class="kpi"><b id="k4" style="color:#d8b4fe">0</b><span>مواقع تجمع المعدات</span></div>
+    <div class="kpi"><b id="k4" style="color:#8EEB4F">0</b><span>مواقع تجمع المعدات</span></div>
   </div>
+  <button class="header-reset" id="resetHeader" title="إعادة تهيئة اللوحة">إعادة تهيئة اللوحة</button>
 </header>
 <section class="filters">
   <div class="secs" id="secs"></div>
+  <div class="road-card panel" id="roadCard"></div>
   <div class="sev panel" id="sev"><h3>مستوى الخطورة</h3></div>
   <div class="eqc panel" id="eq"></div>
 </section>
@@ -30,7 +32,11 @@
     <div class="panel"><h3>توزيع النقاط حسب مستوى الخطورة</h3><div class="cv"><canvas id="c1"></canvas></div></div>
     <div class="panel"><h3>أكثر الأحياء من حيث عدد النقاط</h3><div class="cv"><canvas id="c2"></canvas></div></div>
   </div>
-  <div id="map"></div>
+  <div class="map-wrap">
+    <div id="map"></div>
+    <div class="severity-bar" id="severityBar"></div>
+    <div class="insight panel" id="insight"><div><strong>تفاصيل البيانات المرتبطة</strong><span>اضغط على أي تقسيم في الرسوم البيانية لعرض نقاطه هنا</span></div></div>
+  </div>
   <div class="side left">
     <div class="panel"><h3>نصيب كل قطاع من النقاط</h3><div class="cv"><canvas id="c3"></canvas></div></div>
     <div class="panel"><h3>أنواع المشكلات المرصودة</h3><div class="cv"><canvas id="c4"></canvas></div></div>
@@ -41,8 +47,8 @@
   </div>
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/chartjs-plugin-datalabels/2.2.0/chartjs-plugin-datalabels.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
 <script type="module" src="js/app.js"></script>
 </body>
 </html>

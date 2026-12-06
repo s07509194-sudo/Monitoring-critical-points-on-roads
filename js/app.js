@@ -5,12 +5,14 @@ const D={sectors:meta.sectors,cats:meta.cats,pts,mun,roads:roadsGj};
 const SEV=[{n:'عالية الخطورة',c:'#ff2d55'},{n:'متوسطة الخطورة',c:'#ffc400'},{n:'منخفضة الخطورة',c:'#2ee59d'}];
 const SEC=D.sectors, P=D.pts;
 const selSec=new Set(SEC.map((_,i)=>i)), selSev=new Set([0,1,2]);
+const selCat=new Set(D.cats.map((_,i)=>i));
+let insightFilter=null;
 // مواقع تمركز المعدات المقترحة أثناء الحالة المطرية (data/proposals.json)
 const PROP={n:'مواقع تجمع المعدات',c:'#a855f7'};let showProp=true;
 const selMat=[0,1,2].map(()=>new Set(SEC.map((_,i)=>i)));   // لكل مستوى خطورة: القطاعات المحددة
 const selEq=new Set(SEC.map((_,i)=>i));                      // القطاعات المحددة لمواقع تجمع المعدات
 const openDD=new Set();                                       // القوائم المنسدلة المفتوحة
-const vis=p=>selSec.has(p.s)&&selSev.has(p.v)&&selMat[p.v].has(p.s);
+const vis=p=>selSec.has(p.s)&&selSev.has(p.v)&&selMat[p.v].has(p.s)&&selCat.has(p.c);
 // المساندة وقت الذروة: أقرب موقع تجمع في قطاع آخر (مسافة بالكيلومتر)
 const hav=(a,b)=>{const q=Math.PI/180,dy=(b.y-a.y)*q,dx=(b.x-a.x)*q,h=Math.sin(dy/2)**2+Math.cos(a.y*q)*Math.cos(b.y*q)*Math.sin(dx/2)**2;return 12742*Math.asin(Math.sqrt(h))};
 const near=(ref,list)=>list.reduce((b,q)=>{const d=hav(ref,q);return !b||d<b.d?{q,d}:b},null);
@@ -21,6 +23,9 @@ const conName=n=>(CON[n]||{}).contractor||'';
 const $=id=>document.getElementById(id);
 const cnt=(arr,f,n)=>{const a=Array(n).fill(0);arr.forEach(p=>a[f(p)]++);return a};
 const maxBase=Math.max(...SEC.map((_,s)=>Math.max(...[0,1,2].map(v=>P.filter(p=>p.s==s&&p.v==v).length))));
+// أطوال الطرق المعتمدة حسب جدول توزيع الطرق، بترتيب SEC: شمال، غرب، جنوب، شرق
+const roadKmBySec=[108.52,136.39,82.39,121.43];
+const roadKmTotal=448.72;
 
 /* ---------- map ---------- */
 const map=L.map('map',{preferCanvas:true,zoomControl:true});
@@ -74,39 +79,99 @@ const SECC=SEC.map(s=>s.c), SEVC=SEV.map(s=>s.c);
 
 /* ---------- charts ---------- */
 Chart.defaults.color='#f6e8fa';Chart.defaults.font.family="Tajawal,Tahoma,sans-serif";Chart.defaults.font.size=12;
-Chart.defaults.borderColor='rgba(255,255,255,.18)';Chart.defaults.maintainAspectRatio=false;
+Chart.defaults.borderColor='rgba(255,255,255,.18)';Chart.defaults.maintainAspectRatio=false;Chart.defaults.animation.duration=900;
 Chart.register(ChartDataLabels);
 Chart.defaults.set('plugins.datalabels',{color:'#fff',font:{weight:'800',size:13},textStrokeColor:'rgba(60,15,80,.6)',textStrokeWidth:3,display:c=>c.dataset.data[c.dataIndex]>0});
 const tip={rtl:true,textDirection:'rtl'};
 const mk=(id,cfg)=>new Chart($(id),cfg);
 const ch={
- c1:mk('c1',{type:'doughnut',data:{labels:SEV.map(s=>s.n),datasets:[{data:[],backgroundColor:gl(SEVC,'d'),...edge}]},options:{cutout:'58%',plugins:{legend:lgd(SEVC),tooltip:tip}}}),
+ c1:mk('c1',{type:'doughnut',data:{labels:SEV.map(s=>s.n),datasets:[{data:[],backgroundColor:gl(SEVC,'d'),...edge}]},options:{cutout:'70%',plugins:{legend:lgd(SEVC),tooltip:tip}}}),
  c2:mk('c2',{type:'bar',data:{labels:[],datasets:SEV.map(s=>({label:s.n,data:[],backgroundColor:gl(s.c,'h'),...edge,borderRadius:6}))},options:{indexAxis:'y',scales:{x:{reverse:true,stacked:true,ticks:{precision:0}},y:{stacked:true,position:'right'}},plugins:{legend:{display:false},tooltip:tip}}}),
- c3:mk('c3',{type:'doughnut',data:{labels:SEC.map(s=>s.n),datasets:[{data:[],backgroundColor:gl(SECC,'d'),...edge}]},options:{cutout:'58%',plugins:{legend:lgd(SECC),tooltip:tip}}}),
+ c3:mk('c3',{type:'doughnut',data:{labels:SEC.map(s=>s.n),datasets:[{data:[],backgroundColor:gl(SECC,'d'),...edge}]},options:{cutout:'70%',plugins:{legend:lgd(SECC),tooltip:tip}}}),
  c4:mk('c4',{type:'bar',data:{labels:D.cats,datasets:[{data:[],backgroundColor:gl(CATC,'h'),...edge,borderRadius:8}]},options:{indexAxis:'y',layout:{padding:{left:30}},scales:{x:{reverse:true,ticks:{precision:0}},y:{position:'right'}},plugins:{legend:{display:false},tooltip:tip,datalabels:{anchor:'end',align:'end'}}}}),
  c5:mk('c5',{type:'bar',data:{labels:SEC.map(s=>s.n),datasets:SEV.map(s=>({label:s.n,data:[],backgroundColor:gl(s.c,'v'),...edge,borderRadius:6}))},options:{scales:{x:{stacked:true},y:{stacked:true,ticks:{precision:0},position:'right'}},plugins:{legend:lgd(SEVC,true),tooltip:tip}}}),
  c6:mk('c6',{type:'bar',data:{labels:SEC.map(s=>s.n),datasets:[{data:[],backgroundColor:gl(SECC,'h'),...edge,borderRadius:8}]},options:{indexAxis:'y',layout:{padding:{left:40}},scales:{x:{reverse:true,max:100,ticks:{callback:v=>v+'%'}},y:{position:'right'}},plugins:{legend:{display:false},tooltip:{...tip,callbacks:{label:c=>c.parsed.x.toFixed(1)+'%'}},datalabels:{anchor:'end',align:'end',display:true,formatter:v=>v.toFixed(1)+'%'}}}})
 };
 
+/* ---------- linked insight + severity rail ---------- */
+function setInsight(title, rows, colour='#8EEB4F'){
+  const box=$('insight');
+  const safe=rows.slice(0,80);
+  box.innerHTML=`<div><strong>${title}</strong><span>${rows.length} نقطة مرتبطة</span><button class="reset" id="resetInsight">إظهار الكل</button><div class="detail-grid">${safe.map(p=>`<div class="detail-item" style="--k:${SEV[p.v].c}"><b>${p.id}</b> · ${p.d}<br><small>${SEC[p.s].n} · ${SEV[p.v].n}</small></div>`).join('')||'<small>لا توجد نقاط مطابقة للتحديد الحالي</small>'}</div></div>`;
+  $('resetInsight').onclick=()=>{insightFilter=null;selCat.clear();D.cats.forEach((_,i)=>selCat.add(i));update(false);setInsight('تفاصيل البيانات المرتبطة',P.filter(vis));};
+}
+function renderSeverityBar(F){
+  $('severityBar').innerHTML=SEV.map((s,v)=>`<button class="sev-btn ${selSev.has(v)?'active':''}" data-v="${v}" style="--k:${s.c}"><i class="dot"></i><span>${s.n}</span><b class="count">${F.filter(p=>p.v==v).length}</b></button>`).join('')+`<button class="sev-reset">الكل</button>`;
+  document.querySelectorAll('.sev-btn').forEach(b=>b.onclick=()=>{const v=+b.dataset.v;if(selSev.size==3){selSev.clear();selSev.add(v)}else if(selSev.has(v)){selSev.delete(v);if(!selSev.size)SEV.forEach((_,i)=>selSev.add(i))}else selSev.add(v);update(true)});
+  document.querySelector('.sev-reset').onclick=()=>{SEV.forEach((_,i)=>selSev.add(i));update(true)};
+}
+function chartRows(kind, index, dataset){
+  if(kind==='sev')return P.filter(p=>p.v===index);
+  if(kind==='sector')return P.filter(p=>p.s===index);
+  if(kind==='cat')return P.filter(p=>p.c===index);
+  if(kind==='district')return P.filter(p=>p.d===index);
+  if(kind==='sectorSev')return P.filter(p=>p.s===index&&p.v===dataset);
+  return P;
+}
+function focusChart(kind,index,dataset,title){
+  const rows=chartRows(kind,index,dataset); insightFilter={kind,index,dataset};
+  if(kind!=='cat'){selCat.clear();D.cats.forEach((_,i)=>selCat.add(i))}
+  if(kind==='sev'){selSev.clear();selSev.add(index)}
+  if(kind==='sector'||kind==='sectorSev'){selSec.clear();selSec.add(index)}
+  if(kind==='cat'){selCat.clear();selCat.add(index)}
+  update(false);setInsight(title,rows);
+}
+
+// جعل كل تقسيم في الرسوم البيانية قابلاً للنقر لعرض بياناته
+ch.c1.options.onClick=(_,els)=>{if(els[0])focusChart('sev',els[0].index,null,SEV[els[0].index].n)};
+ch.c2.options.onClick=(_,els)=>{if(els[0]){const label=ch.c2.data.labels[els[0].index];focusChart('district',label,null,`بيانات الحي: ${label}`)}};
+ch.c3.options.onClick=(_,els)=>{if(els[0])focusChart('sector',els[0].index,null,`بيانات قطاع ${SEC[els[0].index].n}`)};
+ch.c4.options.onClick=(_,els)=>{if(els[0])focusChart('cat',els[0].index,null,`بيانات المشكلة: ${D.cats[els[0].index]}`)};
+ch.c5.options.onClick=(_,els)=>{if(els[0])focusChart('sectorSev',els[0].index,els[0].datasetIndex,`${SEV[els[0].datasetIndex].n} · ${SEC[els[0].index].n}`)};
+ch.c6.options.onClick=(_,els)=>{if(els[0])focusChart('sector',els[0].index,null,`نسبة الخطورة العالية · ${SEC[els[0].index].n}`)};
+
+function resetDashboard(){
+  SEC.forEach((_,i)=>{selSec.add(i);selEq.add(i);selMat.forEach(m=>m.add(i))});
+  SEV.forEach((_,i)=>selSev.add(i));D.cats.forEach((_,i)=>selCat.add(i));
+  showProp=true;insightFilter=null;update(true);setInsight('تفاصيل البيانات المرتبطة',P.filter(vis));
+}
+function renderRoadCard(){
+  const selected=[...selSec];
+  const km=selected.length===SEC.length?roadKmTotal:selected.reduce((t,i)=>t+roadKmBySec[i],0);
+  $('roadCard').innerHTML=`<div class="road-title"><span class="road-icon">↔</span><div><h3>طبقة الطرق</h3><small>${selected.length===SEC.length?'إجمالي أطوال الطرق':'أطوال الطرق بالنطاق المحدد'}</small></div></div><strong>${km.toFixed(2)} <small>كم</small></strong>`;
+}
+document.getElementById('resetHeader').onclick=resetDashboard;
+
 /* ---------- controls ---------- */
 // أول ضغطة عندما يكون الكل محددًا = عزل القطاع المختار؛ بعدها كل ضغطة تضيف/تشيل قطاع
 function pick(set,i){if(set.size==SEC.length){set.clear();set.add(i)}else if(set.has(i)){set.delete(i);if(!set.size)SEC.forEach((_,k)=>set.add(k))}else set.add(i)}
 const optRows=(kind,v,cs,set)=>SEC.map((s,i)=>`<div class="opt ${set.has(i)?'on':''} ${selSec.has(i)?'':'dim'}" data-k="${kind}" data-v="${v}" data-i="${i}" style="--c:${s.c}"><i class="ck"></i><span>${s.n}</span><b>${cs[i]}</b></div>`).join('');
+// عدّاد متحرك للأرقام (يبدأ من آخر قيمة معروضة)
+const lastVal={};let still=false,fresh=null;
+function countTo(el,key,to,suf='',instant){
+  const from=instant?to:(lastVal[key]??0);lastVal[key]=to;
+  const id=el._cid=(el._cid||0)+1,t0=performance.now();
+  el.textContent=from+suf;if(from==to)return;
+  const f=t=>{if(el._cid!=id)return;const k=Math.min((t-t0)/600,1),e=1-Math.pow(1-k,3);el.textContent=Math.round(from+(to-from)*e)+suf;if(k<1)requestAnimationFrame(f)};
+  requestAnimationFrame(f)}
+// الضغط خارج أي قائمة منسدلة يغلقها
+document.addEventListener('click',e=>{if(openDD.size&&!e.target.closest('.dd,.car,.pbtn,.pop')){openDD.clear();still=true;renderControls();still=false}});
 function renderControls(){
+  renderRoadCard();
   const ce=SEC.map((_,i)=>PR.filter(p=>p.s==i).length);
   $('secs').innerHTML=SEC.map((s,i)=>{
     const a=[0,1,2].map(v=>P.filter(p=>p.s==i&&p.v==v).length), on=v=>selSev.has(v)&&selMat[v].has(i);
     const tot=a.reduce((t,n,v)=>t+(on(v)?n:0),0), pOn=showProp&&selEq.has(i);
-    return `<div class="sec ${selSec.has(i)?'':'off'}" data-i="${i}" style="--c:${s.c}">
+    return `<div class="sec ${selSec.has(i)?'':'off'} ${still?'still':''}" data-i="${i}" style="--c:${s.c}">
       <div class="nm"><span>${s.n}</span><span style="font-size:11px;color:var(--mut)">${selSec.has(i)?'ظاهر':'مخفي'}</span></div>
-      <div class="tot">${tot}</div>
+      <div class="tot" data-i="${i}" data-n="${tot}">${tot}</div>
       <div class="bars">${a.map((n,v)=>`<div class="bar ${on(v)?'':'off'}" style="--k:${SEV[v].c}">${n}<i style="height:${Math.max(n/maxBase*30,2)}px"></i></div>`).join('')}<div class="bar ${pOn?'':'off'}" title="${PROP.n}" style="--k:${PROP.c}">${ce[i]}<i style="height:${Math.max(ce[i]/maxBase*30,2)}px"></i></div></div></div>`}).join('');
-  document.querySelectorAll('.sec').forEach(e=>e.onclick=()=>{const i=+e.dataset.i;selSec.has(i)?selSec.delete(i):selSec.add(i);update(true);flash(i)});
+  document.querySelectorAll('.sec').forEach(e=>e.onclick=()=>{const i=+e.dataset.i;selSec.clear();selSec.add(i);insightFilter=null;update(true);setInsight(`تفاصيل نطاق ${SEC[i].n}`,P.filter(p=>p.s===i&&selSev.has(p.v)&&selCat.has(p.c)));flash(i)});
 
   // كارت مستوى الخطورة: كل مستوى له قائمة منسدلة بالقطاعات
   $('sev').innerHTML='<h3>مستوى الخطورة</h3>'+SEV.map((s,v)=>{
     const cs=SEC.map((_,i)=>P.filter(p=>p.s==i&&p.v==v).length), n=cs.reduce((t,c,i)=>t+(selSec.has(i)&&selMat[v].has(i)?c:0),0), k='v'+v;
-    return `<div class="lvl"><div class="chip ${selSev.has(v)?'':'off'}" data-v="${v}" style="--k:${s.c}"><em></em><span>${s.n}</span><b>${n}</b><button class="car ${openDD.has(k)?'op':''}" data-dd="${k}" title="القطاعات">▾</button></div>${openDD.has(k)?`<div class="dd">${optRows('v',v,cs,selMat[v])}</div>`:''}</div>`}).join('')+
+    return `<div class="lvl"><div class="chip ${selSev.has(v)?'':'off'}" data-v="${v}" style="--k:${s.c}"><em></em><span>${s.n}</span><b>${n}</b><button class="car ${openDD.has(k)?'op':''}" data-dd="${k}" title="القطاعات">▾</button></div>${openDD.has(k)?`<div class="dd ${fresh==k?'anim':''}">${optRows('v',v,cs,selMat[v])}</div>`:''}</div>`}).join('')+
    '<div style="display:flex;gap:6px;margin-top:2px"><button id="all">إظهار الكل</button><button id="none">إخفاء الكل</button></div>';
 
   // كارت مواقع تجمع المعدات: قائمة القطاعات + المقاول المسؤول + أقرب مساندة وقت الذروة
@@ -120,28 +185,30 @@ function renderControls(){
       <div class="rl"><span>${ce[i]?'الأقرب للمساندة وقت الذروة':'أقرب موقع تجمع يخدم القطاع'}</span><b>${sp?`${SEC[sp.q.s].n} · ${sp.q.id} · ${sp.d.toFixed(1)} كم`:'—'}</b></div>
       ${sp?`<div class="rl"><span>مقاول المساندة</span><b>${cn(SEC[sp.q.s].n)}</b></div>`:''}</div>`}).join('');
   $('eq').innerHTML=`<h3>${PROP.n} <span class="tag">مقترح</span></h3>
-    <div class="lvl"><div class="chip ${showProp?'':'off'}" id="chipP" style="--k:${PROP.c}"><em></em><span>إظهار المواقع على الخريطة</span><b>${ne}</b><button class="car ${openDD.has('e')?'op':''}" data-dd="e" title="القطاعات">▾</button></div>${openDD.has('e')?`<div class="dd">${optRows('e',0,ce,selEq)}</div>`:''}</div>
-    <div class="resp">${resp}</div>`;
+    <div class="lvl"><div class="chip ${showProp?'':'off'}" id="chipP" style="--k:${PROP.c}"><em></em><span>إظهار المواقع على الخريطة</span><b>${ne}</b><button class="car ${openDD.has('e')?'op':''}" data-dd="e" title="القطاعات">▾</button></div>${openDD.has('e')?`<div class="dd ${fresh=='e'?'anim':''}">${optRows('e',0,ce,selEq)}</div>`:''}</div>
+    <button class="pbtn ${openDD.has('r')?'op':''}" data-dd="r"><span>المقاول المسؤول والمساندة وقت الذروة</span><i>▾</i></button>${openDD.has('r')?`<div class="pop ${fresh=='r'?'anim':''}"><div class="resp">${resp}</div></div>`:''}`;
 
   document.querySelectorAll('.chip[data-v]').forEach(e=>e.onclick=()=>{const v=+e.dataset.v;selSev.has(v)?selSev.delete(v):selSev.add(v);update(true)});
   $('chipP').onclick=()=>{showProp=!showProp;update(true)};
-  document.querySelectorAll('.car').forEach(b=>b.onclick=ev=>{ev.stopPropagation();const k=b.dataset.dd;openDD.has(k)?openDD.delete(k):openDD.add(k);renderControls()});
+  document.querySelectorAll('.car,.pbtn').forEach(b=>b.onclick=ev=>{ev.stopPropagation();const k=b.dataset.dd,was=openDD.has(k);openDD.clear();if(!was){openDD.add(k);fresh=k}still=true;renderControls();still=false;fresh=null});
   document.querySelectorAll('.opt').forEach(o=>o.onclick=()=>{const i=+o.dataset.i;
     if(o.dataset.k=='v'){const v=+o.dataset.v;pick(selMat[v],i);selSev.add(v)}else{pick(selEq,i);showProp=true}update(true);flash(i)});
   $('all').onclick=()=>{SEC.forEach((_,i)=>{selSec.add(i);selEq.add(i);selMat.forEach(m=>m.add(i))});[0,1,2].forEach(v=>selSev.add(v));showProp=true;update(true)};
   $('none').onclick=()=>{selSec.clear();update(false)};
+  document.querySelectorAll('.tot').forEach(e=>countTo(e,'t'+e.dataset.i,+e.dataset.n,'',still));
 }
 
 /* ---------- update ---------- */
 function update(fit){
   const F=P.filter(vis);
   renderControls();
+  renderSeverityBar(F);
   const hi=F.filter(p=>p.v==0).length;
-  $('k1').textContent=F.length;$('k2').textContent=hi;$('k3').textContent=(F.length?Math.round(hi/F.length*100):0)+'%';
+  countTo($('k1'),'k1',F.length);countTo($('k2'),'k2',hi);countTo($('k3'),'k3',F.length?Math.round(hi/F.length*100):0,'%');
   // map
   secLayers.forEach(l=>l.setStyle({opacity:selSec.has(l.idx)?1:.15,fillOpacity:selSec.has(l.idx)?.16:0}));
   ptLayer.clearLayers();propLayer.clearLayers();
-  const PF=showProp?PR.filter(p=>selSec.has(p.s)&&selEq.has(p.s)):[];$('k4').textContent=PF.length;
+  const PF=showProp?PR.filter(p=>selSec.has(p.s)&&selEq.has(p.s)):[];countTo($('k4'),'k4',PF.length);
   PF.forEach(p=>{
     const sp=p.sup;let line;
     L.marker([p.y,p.x],{zIndexOffset:1000,icon:L.divIcon({className:'',html:'<div class="eq">🚛</div>',iconSize:[34,34],iconAnchor:[17,17]})})
@@ -163,5 +230,7 @@ function update(fit){
   ch.c5.data.datasets.forEach((d,v)=>d.data=SEC.map((_,s)=>F.filter(p=>p.s==s&&p.v==v).length));
   ch.c6.data.datasets[0].data=SEC.map((_,s)=>{const a=P.filter(p=>p.s==s);return selSec.has(s)?a.filter(p=>p.v==0).length/a.length*100:0});
   Object.values(ch).forEach(c=>c.update());
+  if(!$('insight').querySelector('.detail-grid') && !insightFilter)setInsight('تفاصيل البيانات المرتبطة',F);
 }
 update(true);
+setTimeout(()=>document.body.classList.remove('boot'),2400);
