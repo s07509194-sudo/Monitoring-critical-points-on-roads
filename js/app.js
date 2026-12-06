@@ -138,7 +138,7 @@ function resetDashboard(){
 function renderRoadCard(){
   const selected=[...selSec];
   const km=selected.length===SEC.length?roadKmTotal:selected.reduce((t,i)=>t+roadKmBySec[i],0);
-  $('roadCard').innerHTML=`<div class="road-title"><span class="road-icon">↔</span><div><h3>طبقة الطرق</h3><small>${selected.length===SEC.length?'إجمالي أطوال الطرق':'أطوال الطرق بالنطاق المحدد'}</small></div></div><strong>${km.toFixed(2)} <small>كم</small></strong>`;
+  $('roadCard').innerHTML=`<div class="road-title"><span class="road-icon">↔</span><div><h3>شبكة الطرق</h3><small class="road-subtitle">${selected.length===SEC.length?'إجمالي أطوال الطرق':'أطوال الطرق بالنطاق المحدد'}</small></div></div><strong>${km.toFixed(2)} <small>كم</small></strong>`;
 }
 document.getElementById('resetHeader').onclick=resetDashboard;
 
