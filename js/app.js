@@ -4,6 +4,8 @@ const [meta,pts,mun,roadsGj,PR,CON]=await Promise.all(
 const D={sectors:meta.sectors,cats:meta.cats,pts,mun,roads:roadsGj};
 const SEV=[{n:'عالية الخطورة',c:'#ff2d55'},{n:'متوسطة الخطورة',c:'#ffc400'},{n:'منخفضة الخطورة',c:'#2ee59d'}];
 const SEC=D.sectors, P=D.pts;
+// ترتيب العرض من اليمين إلى اليسار: شمال، جنوب، شرق، غرب، مع بقاء فهارس البيانات كما هي
+const CARD_ORDER=[0,2,3,1];
 const selSec=new Set(SEC.map((_,i)=>i)), selSev=new Set([0,1,2]);
 const selCat=new Set(D.cats.map((_,i)=>i));
 let insightFilter=null;
@@ -143,8 +145,9 @@ function renderRoadCard(){
 document.getElementById('resetHeader').onclick=resetDashboard;
 
 /* ---------- controls ---------- */
-// كل ضغطة على كارت النطاق تشغل القطاع أو تفصله بشكل مستقل
+// أول ضغطة تعزل النطاق، وبعدها كل ضغطة تشغّل نطاقًا أو تفصله بشكل مستقل
 function pick(set,i){if(set.size==SEC.length){set.clear();set.add(i)}else if(set.has(i)){set.delete(i);if(!set.size)SEC.forEach((_,k)=>set.add(k))}else set.add(i)}
+function toggleSector(i){if(selSec.size===SEC.length){selSec.clear();selSec.add(i)}else if(selSec.has(i)){selSec.delete(i)}else selSec.add(i)}
 const optRows=(kind,v,cs,set)=>SEC.map((s,i)=>`<div class="opt ${set.has(i)?'on':''} ${selSec.has(i)?'':'dim'}" data-k="${kind}" data-v="${v}" data-i="${i}" style="--c:${s.c}"><i class="ck"></i><span>${s.n}</span><b>${cs[i]}</b></div>`).join('');
 // عدّاد متحرك للأرقام (يبدأ من آخر قيمة معروضة)
 const lastVal={};let still=false,fresh=null;
@@ -159,14 +162,14 @@ document.addEventListener('click',e=>{if(openDD.size&&!e.target.closest('.dd,.ca
 function renderControls(){
   renderRoadCard();
   const ce=SEC.map((_,i)=>PR.filter(p=>p.s==i).length);
-  $('secs').innerHTML=SEC.map((s,i)=>{
+  $('secs').innerHTML=CARD_ORDER.map(i=>{const s=SEC[i];
     const a=[0,1,2].map(v=>P.filter(p=>p.s==i&&p.v==v).length), on=v=>selSev.has(v)&&selMat[v].has(i);
     const tot=a.reduce((t,n,v)=>t+(on(v)?n:0),0), pOn=showProp&&selEq.has(i);
     return `<div class="sec ${selSec.has(i)?'':'off'} ${still?'still':''}" data-i="${i}" style="--c:${s.c}">
       <div class="nm"><span>${s.n}</span><span style="font-size:11px;color:var(--mut)">${selSec.has(i)?'ظاهر':'مخفي'}</span></div>
       <div class="tot" data-i="${i}" data-n="${tot}">${tot}</div>
       <div class="bars">${a.map((n,v)=>`<div class="bar ${on(v)?'':'off'}" style="--k:${SEV[v].c}">${n}<i style="height:${Math.max(n/maxBase*30,2)}px"></i></div>`).join('')}<div class="bar ${pOn?'':'off'}" title="${PROP.n}" style="--k:${PROP.c}">${ce[i]}<i style="height:${Math.max(ce[i]/maxBase*30,2)}px"></i></div></div></div>`}).join('');
-  document.querySelectorAll('.sec').forEach(e=>e.onclick=()=>{const i=+e.dataset.i;selSec.has(i)?selSec.delete(i):selSec.add(i);insightFilter=null;update(true);setInsight(`تفاصيل النطاقات المحددة`,P.filter(p=>selSec.has(p.s)&&selSev.has(p.v)&&selCat.has(p.c)));if(selSec.has(i))flash(i)});
+  document.querySelectorAll('.sec').forEach(e=>e.onclick=()=>{const i=+e.dataset.i;toggleSector(i);insightFilter=null;update(true);setInsight(`تفاصيل النطاقات المحددة`,P.filter(p=>selSec.has(p.s)&&selSev.has(p.v)&&selCat.has(p.c)));if(selSec.has(i))flash(i)});
 
   // كارت مستوى الخطورة: كل مستوى له قائمة منسدلة بالقطاعات
   $('sev').innerHTML='<h3>مستوى الخطورة</h3>'+SEV.map((s,v)=>{
