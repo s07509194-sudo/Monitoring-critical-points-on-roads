@@ -1,0 +1,29 @@
+/* تحسينات كارت الطرق المحورية والخلفية الفاتحة */
+:root{--bg1:#126b64;--bg2:#20a88a;--card:rgba(255,255,255,.2);--card2:rgba(255,255,255,.14)}
+body{background:radial-gradient(circle at 12% 0%,rgba(220,255,190,.42),transparent 34%),linear-gradient(150deg,#126b64 0%,#159b83 48%,#39c59c 100%) fixed}
+.panel{background:linear-gradient(145deg,rgba(255,255,255,.3),rgba(255,255,255,.1)),rgba(7,91,84,.5);border-color:rgba(255,255,255,.42);box-shadow:0 8px 24px rgba(0,49,45,.25),inset 0 1px rgba(255,255,255,.18)}
+header.panel{--tint:rgba(11,92,84,.52)}
+.right .panel,.left .panel,.bottom .panel{--tint:rgba(8,101,91,.54);border-color:rgba(255,255,255,.46)}
+.road-card{flex-direction:column;align-items:stretch;gap:10px;min-height:148px;padding:14px 18px;overflow:visible}
+.road-title{width:100%;flex:0 0 auto}
+.road-points{display:flex;align-items:center;gap:10px;width:100%;min-width:0;padding-top:11px;border-top:1px solid rgba(255,255,255,.28)}
+.road-count-label{color:#fff;font-size:15px;font-weight:800;line-height:1.25;white-space:nowrap}
+.road-count-value{margin-inline-start:auto;flex:0 0 auto;color:var(--acc);font-size:29px;line-height:1;text-shadow:0 0 12px rgba(142,235,79,.4)}
+.road-total{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;padding-top:3px}
+.road-total>span{color:var(--mut);font-size:12px;font-weight:800}
+.road-total>strong{font-size:25px;color:var(--acc);white-space:nowrap}
+.road-total>strong small{font-size:12px;color:var(--mut)}
+.points-icon{width:32px;height:32px;flex:0 0 32px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(145deg,#fff,#ffd166);border:2px solid #fff;box-shadow:0 0 14px rgba(255,209,102,.7),inset 0 2px 3px #fff;position:relative}
+.points-icon:before{content:"";width:12px;height:12px;border-radius:50%;background:#ff8a3d;box-shadow:0 0 0 3px rgba(255,255,255,.72),0 0 8px #ff8a3d}
+.points-icon i{position:absolute;width:23px;height:23px;border:2px dashed #087f73;border-radius:50%}
+.road-count{display:none!important}
+.road-card>strong{display:none}
+@media(max-width:1000px){.road-card{min-height:148px}.road-count-label{font-size:14px}}
+
+/* منع قص العداد أو تمدده خارج إطار الكارت */
+.road-card{width:330px;min-width:330px;flex:0 0 330px;overflow:hidden}
+.road-points{display:grid;grid-template-columns:32px minmax(0,1fr) auto;align-items:center;gap:10px}
+.road-count-label{min-width:0;font-size:14px;white-space:nowrap}
+.road-count-value{margin:0;min-width:42px;text-align:center}
+.road-total{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center}
+@media(max-width:1000px){.road-card{width:100%;min-width:0;flex:1 1 100%}.road-count-label{font-size:14px}}

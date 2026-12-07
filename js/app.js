@@ -9,12 +9,26 @@ const CARD_ORDER=[0,2,3,1];
 const selSec=new Set(SEC.map((_,i)=>i)), selSev=new Set([0,1,2]);
 const selCat=new Set(D.cats.map((_,i)=>i));
 let insightFilter=null;
+let roadMode=false;
 // مواقع تمركز المعدات المقترحة أثناء الحالة المطرية (data/proposals.json)
 const PROP={n:'مواقع تجمع المعدات',c:'#a855f7'};let showProp=true;
 const selMat=[0,1,2].map(()=>new Set(SEC.map((_,i)=>i)));   // لكل مستوى خطورة: القطاعات المحددة
 const selEq=new Set(SEC.map((_,i)=>i));                      // القطاعات المحددة لمواقع تجمع المعدات
 const openDD=new Set();                                       // القوائم المنسدلة المفتوحة
-const vis=p=>selSec.has(p.s)&&selSev.has(p.v)&&selMat[p.v].has(p.s)&&selCat.has(p.c);
+// حساب المسافة التقريبية بالمتر بين نقطة ومقطع طريق، مع إسقاط الإحداثيات على سطح محلي
+const roadSegments=D.roads.features.flatMap(f=>{
+  const c=f.geometry.coordinates;
+  return c.slice(1).map((q,i)=>[c[i],q]);
+});
+function pointToSegmentMeters(p,a,b){
+  const lat=(p.y+a[1]+b[1])/3, kx=111320*Math.cos(lat*Math.PI/180), ky=110540;
+  const px=p.x*kx, py=p.y*ky, ax=a[0]*kx, ay=a[1]*ky, bx=b[0]*kx, by=b[1]*ky;
+  const dx=bx-ax,dy=by-ay,t=Math.max(0,Math.min(1,((px-ax)*dx+(py-ay)*dy)/(dx*dx+dy*dy||1)));
+  return Math.hypot(px-(ax+t*dx),py-(ay+t*dy));
+}
+const nearAxialRoad=p=>roadSegments.some(([a,b])=>pointToSegmentMeters(p,a,b)<=70);
+const baseVis=p=>selSec.has(p.s)&&selSev.has(p.v)&&selMat[p.v].has(p.s)&&selCat.has(p.c);
+const vis=p=>baseVis(p)&&(!roadMode||nearAxialRoad(p));
 // المساندة وقت الذروة: أقرب موقع تجمع في قطاع آخر (مسافة بالكيلومتر)
 const hav=(a,b)=>{const q=Math.PI/180,dy=(b.y-a.y)*q,dx=(b.x-a.x)*q,h=Math.sin(dy/2)**2+Math.cos(a.y*q)*Math.cos(b.y*q)*Math.sin(dx/2)**2;return 12742*Math.asin(Math.sqrt(h))};
 const near=(ref,list)=>list.reduce((b,q)=>{const d=hav(ref,q);return !b||d<b.d?{q,d}:b},null);
@@ -135,12 +149,15 @@ ch.c6.options.onClick=(_,els)=>{if(els[0])focusChart('sector',els[0].index,null,
 function resetDashboard(){
   SEC.forEach((_,i)=>{selSec.add(i);selEq.add(i);selMat.forEach(m=>m.add(i))});
   SEV.forEach((_,i)=>selSev.add(i));D.cats.forEach((_,i)=>selCat.add(i));
-  showProp=true;insightFilter=null;update(true);setInsight('تفاصيل البيانات المرتبطة',P.filter(vis));
+  showProp=true;roadMode=false;insightFilter=null;update(true);setInsight('تفاصيل البيانات المرتبطة',P.filter(vis));
 }
 function renderRoadCard(){
   const selected=[...selSec];
   const km=selected.length===SEC.length?roadKmTotal:selected.reduce((t,i)=>t+roadKmBySec[i],0);
-  $('roadCard').innerHTML=`<div class="road-title"><span class="road-icon" aria-hidden="true"><i></i></span><div><h3>الطرق المحورية</h3><small class="road-subtitle">${selected.length===SEC.length?'إجمالي أطوال الطرق':'أطوال الطرق بالنطاق المحدد'}</small></div></div><strong>${km.toFixed(2)} <small>كم</small></strong>`;
+  const roadCount=P.filter(p=>baseVis(p)&&nearAxialRoad(p)).length;
+  $('roadCard').innerHTML=`<div class="road-title"><span class="road-icon" aria-hidden="true"><i></i></span><div><h3>الطرق المحورية</h3><small class="road-subtitle">${roadMode?'مفعّل · نقاط ضمن 70 م':'اضغط لإظهار نقاط الطرق المحورية'}</small></div></div><div class="road-points"><span class="points-icon" aria-hidden="true"><i></i></span><span class="road-count-label">إجمالي نقاط الطرق المحورية</span><b class="road-count-value">${roadCount}</b></div><div class="road-total"><span>إجمالي أطوال الطرق (المحورية)</span><strong>${km.toFixed(2)} <small>كم</small></strong></div>`;
+  $('roadCard').classList.toggle('active',roadMode);
+  $('roadCard').onclick=()=>{if(roadMode){roadMode=false;resetDashboard();return}roadMode=true;insightFilter=null;update(true);setInsight('نقاط الطرق المحورية ضمن نطاق 70 مترًا',P.filter(vis));};
 }
 document.getElementById('resetHeader').onclick=resetDashboard;
 
