@@ -56,7 +56,7 @@ const roads=L.geoJSON(D.roads,{style:{color:'#fff',weight:2,opacity:.75},onEachF
 const ptLayer=L.layerGroup().addTo(map);
 const propLayer=L.layerGroup().addTo(map);
 const cv=L.canvas({padding:.5});
-L.control.layers({'صور فضائية (Esri)':sat,'خريطة شوارع':osm},{'الطرق':roads,'أسماء المواقع':lbl},{collapsed:true}).addTo(map);
+L.control.layers({'صور فضائية (Esri)':sat,'خريطة شوارع':osm},{'الطرق المحورية':roads,'أسماء المواقع':lbl},{collapsed:true}).addTo(map);
 map.setView([24.47,39.6],11);
 
 
@@ -73,16 +73,16 @@ const gl=(cols,dir)=>ctx=>{
 const edge={borderColor:'rgba(255,255,255,.85)',borderWidth:2};
 Chart.register({id:'glow',beforeDatasetDraw(c){c.ctx.save();c.ctx.shadowColor='rgba(15,0,35,.55)';c.ctx.shadowBlur=14;c.ctx.shadowOffsetY=5},afterDatasetDraw(c){c.ctx.restore()}});
 // وسيلة الإيضاح بألوان صافية (بدل التدرج)
-const lgd=(cols,byDataset)=>({position:'bottom',rtl:true,textDirection:'rtl',labels:{color:'#fff',boxWidth:12,boxHeight:12,font:{size:12,weight:'700'},generateLabels:ch=>(byDataset?ch.data.datasets:ch.data.labels).map((x,i)=>({text:byDataset?x.label:x,fontColor:'#fff',fillStyle:cols[i],strokeStyle:'#fff',lineWidth:1.5,hidden:byDataset?!ch.isDatasetVisible(i):!ch.getDataVisibility(i),index:i,datasetIndex:i}))}});
+const lgd=(cols,byDataset)=>({position:'bottom',rtl:true,textDirection:'rtl',labels:{color:'#fff',boxWidth:14,boxHeight:14,font:{size:14,weight:'800'},generateLabels:ch=>(byDataset?ch.data.datasets:ch.data.labels).map((x,i)=>({text:byDataset?x.label:x,fontColor:'#fff',fillStyle:cols[i],strokeStyle:'#fff',lineWidth:1.5,hidden:byDataset?!ch.isDatasetVisible(i):!ch.getDataVisibility(i),index:i,datasetIndex:i}))}});
 const CATC=['#ff6ad5','#22d3ee','#ffc400','#5b8cff','#ff8a3d','#2ee59d'];
 const SECC=SEC.map(s=>s.c), SEVC=SEV.map(s=>s.c);
 
 /* ---------- charts ---------- */
-Chart.defaults.color='#f6e8fa';Chart.defaults.font.family="Tajawal,Tahoma,sans-serif";Chart.defaults.font.size=12;
+Chart.defaults.color='#ffffff';Chart.defaults.font.family="Tajawal,Tahoma,sans-serif";Chart.defaults.font.size=14;Chart.defaults.font.weight='700';
 Chart.defaults.borderColor='rgba(255,255,255,.18)';Chart.defaults.maintainAspectRatio=false;Chart.defaults.animation.duration=900;
 Chart.register(ChartDataLabels);
-Chart.defaults.set('plugins.datalabels',{color:'#fff',font:{weight:'800',size:13},textStrokeColor:'rgba(60,15,80,.6)',textStrokeWidth:3,display:c=>c.dataset.data[c.dataIndex]>0});
-const tip={rtl:true,textDirection:'rtl'};
+Chart.defaults.set('plugins.datalabels',{color:'#fff',font:{weight:'800',size:15},textStrokeColor:'rgba(0,35,40,.9)',textStrokeWidth:3,display:c=>c.dataset.data[c.dataIndex]>0});
+const tip={rtl:true,textDirection:'rtl',titleFont:{size:15,weight:'800'},bodyFont:{size:15,weight:'700'},footerFont:{size:14,weight:'700'},padding:12,displayColors:true};
 const mk=(id,cfg)=>new Chart($(id),cfg);
 const ch={
  c1:mk('c1',{type:'doughnut',data:{labels:SEV.map(s=>s.n),datasets:[{data:[],backgroundColor:gl(SEVC,'d'),...edge}]},options:{cutout:'70%',plugins:{legend:lgd(SEVC),tooltip:tip}}}),
@@ -138,12 +138,12 @@ function resetDashboard(){
 function renderRoadCard(){
   const selected=[...selSec];
   const km=selected.length===SEC.length?roadKmTotal:selected.reduce((t,i)=>t+roadKmBySec[i],0);
-  $('roadCard').innerHTML=`<div class="road-title"><span class="road-icon">↔</span><div><h3>شبكة الطرق</h3><small class="road-subtitle">${selected.length===SEC.length?'إجمالي أطوال الطرق':'أطوال الطرق بالنطاق المحدد'}</small></div></div><strong>${km.toFixed(2)} <small>كم</small></strong>`;
+  $('roadCard').innerHTML=`<div class="road-title"><span class="road-icon" aria-hidden="true"><i></i></span><div><h3>الطرق المحورية</h3><small class="road-subtitle">${selected.length===SEC.length?'إجمالي أطوال الطرق':'أطوال الطرق بالنطاق المحدد'}</small></div></div><strong>${km.toFixed(2)} <small>كم</small></strong>`;
 }
 document.getElementById('resetHeader').onclick=resetDashboard;
 
 /* ---------- controls ---------- */
-// أول ضغطة عندما يكون الكل محددًا = عزل القطاع المختار؛ بعدها كل ضغطة تضيف/تشيل قطاع
+// كل ضغطة على كارت النطاق تشغل القطاع أو تفصله بشكل مستقل
 function pick(set,i){if(set.size==SEC.length){set.clear();set.add(i)}else if(set.has(i)){set.delete(i);if(!set.size)SEC.forEach((_,k)=>set.add(k))}else set.add(i)}
 const optRows=(kind,v,cs,set)=>SEC.map((s,i)=>`<div class="opt ${set.has(i)?'on':''} ${selSec.has(i)?'':'dim'}" data-k="${kind}" data-v="${v}" data-i="${i}" style="--c:${s.c}"><i class="ck"></i><span>${s.n}</span><b>${cs[i]}</b></div>`).join('');
 // عدّاد متحرك للأرقام (يبدأ من آخر قيمة معروضة)
@@ -166,7 +166,7 @@ function renderControls(){
       <div class="nm"><span>${s.n}</span><span style="font-size:11px;color:var(--mut)">${selSec.has(i)?'ظاهر':'مخفي'}</span></div>
       <div class="tot" data-i="${i}" data-n="${tot}">${tot}</div>
       <div class="bars">${a.map((n,v)=>`<div class="bar ${on(v)?'':'off'}" style="--k:${SEV[v].c}">${n}<i style="height:${Math.max(n/maxBase*30,2)}px"></i></div>`).join('')}<div class="bar ${pOn?'':'off'}" title="${PROP.n}" style="--k:${PROP.c}">${ce[i]}<i style="height:${Math.max(ce[i]/maxBase*30,2)}px"></i></div></div></div>`}).join('');
-  document.querySelectorAll('.sec').forEach(e=>e.onclick=()=>{const i=+e.dataset.i;selSec.clear();selSec.add(i);insightFilter=null;update(true);setInsight(`تفاصيل نطاق ${SEC[i].n}`,P.filter(p=>p.s===i&&selSev.has(p.v)&&selCat.has(p.c)));flash(i)});
+  document.querySelectorAll('.sec').forEach(e=>e.onclick=()=>{const i=+e.dataset.i;selSec.has(i)?selSec.delete(i):selSec.add(i);insightFilter=null;update(true);setInsight(`تفاصيل النطاقات المحددة`,P.filter(p=>selSec.has(p.s)&&selSev.has(p.v)&&selCat.has(p.c)));if(selSec.has(i))flash(i)});
 
   // كارت مستوى الخطورة: كل مستوى له قائمة منسدلة بالقطاعات
   $('sev').innerHTML='<h3>مستوى الخطورة</h3>'+SEV.map((s,v)=>{
