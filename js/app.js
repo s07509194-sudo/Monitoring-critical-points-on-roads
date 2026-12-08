@@ -73,6 +73,13 @@ const ptLayer=L.layerGroup().addTo(map);
 const propLayer=L.layerGroup().addTo(map);
 const cv=L.canvas({padding:.5});
 const rainTraps=L.geoJSON(D.rainTraps,{pointToLayer:(f,latlng)=>L.circleMarker(latlng,{renderer:cv,radius:5,color:'#fff',weight:1.2,fillColor:'#ffd166',fillOpacity:.95}),onEachFeature:(f,l)=>l.bindPopup(`<b>مصيدة تصريف مياه الأمطار</b><br>${f.properties.name||'موقع مصيدة'}`)}).addTo(map);
+// عند تفعيل الطرق المحورية تُفصل المصائد وتُقفل من قائمة الطبقات، وعند إلغاء التفعيل ترجع لحالتها السابقة
+let rtRestore=false,prevRoadMode=false;
+function syncRainTraps(){
+  if(roadMode&&!prevRoadMode){rtRestore=map.hasLayer(rainTraps);if(rtRestore)map.removeLayer(rainTraps);}
+  else if(!roadMode&&prevRoadMode){if(rtRestore)map.addLayer(rainTraps);rtRestore=false;}
+  prevRoadMode=roadMode;
+}
 map.createPane('wadiPane');map.getPane('wadiPane').style.zIndex=350;
 const wadiNetwork=L.geoJSON(D.wadiNetwork,{pane:'wadiPane',renderer:L.canvas({pane:'wadiPane',padding:.5}),style:{color:'#4cc9f0',weight:1,opacity:.9,fillColor:'#2a9df4',fillOpacity:.38},onEachFeature:(f,l)=>l.bindTooltip(`مجرى وادي${f.properties.area?` – مساحة ${f.properties.area.toLocaleString('en-US')} م²`:''}`,{sticky:true})}).addTo(map);
 L.control.layers({'صور فضائية (Esri)':sat,'خريطة شوارع':osm},{'الطرق المحورية':roads,'شبكة الأودية':wadiNetwork,'مصائد تصريف مياه الأمطار':rainTraps,'أسماء المواقع':lbl},{collapsed:true,position:'topright'}).addTo(map);
@@ -243,6 +250,7 @@ function update(fit){
     const m=L.circleMarker([p.y,p.x],{renderer:cv,radius:p.v==0?7:6,color:'#fff',weight:1.2,fillColor:SEV[p.v].c,fillOpacity:.95});
     m.bindPopup(`<b>${p.id}</b> <span class="pill" style="background:${SEV[p.v].c}">${SEV[p.v].n}</span><br>القطاع: ${SEC[p.s].n}<br>الحي: ${p.d}<br>المشكلة: ${p.p=='-'?'غير محددة':p.p}<br><a target="_blank" href="https://www.google.com/maps?q=${p.y},${p.x}">فتح الموقع في خرائط جوجل</a>`);
     ptLayer.addLayer(m);});
+  syncRainTraps();
   if(fit&&(F.length||PF.length))map.fitBounds(L.latLngBounds(F.concat(PF).map(p=>[p.y,p.x])),{padding:[40,40],maxZoom:14});
   // charts
   ch.c1.data.datasets[0].data=cnt(F,p=>p.v,3);
