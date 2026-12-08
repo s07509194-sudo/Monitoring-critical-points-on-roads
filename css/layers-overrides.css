@@ -1,0 +1,23 @@
+/* قائمة طبقات الخريطة: زجاجية، واضحة، وقابلة للفتح والإغلاق */
+.leaflet-control-layers{min-width:245px;padding:12px 14px;border:1px solid rgba(255,255,255,.65)!important;border-radius:18px!important;background:linear-gradient(145deg,rgba(8,88,82,.94),rgba(13,139,115,.9))!important;box-shadow:0 10px 28px rgba(0,35,32,.42),inset 0 1px rgba(255,255,255,.42)!important;color:#fff;font-family:'Tajawal',Tahoma,Arial,sans-serif;font-size:15px;font-weight:800;backdrop-filter:blur(12px)}
+.leaflet-control-layers-list{margin:0!important;line-height:1.9}
+.leaflet-control-layers-base,.leaflet-control-layers-overlays{padding:5px 0}
+.leaflet-control-layers-separator{margin:8px 0;border-top:1px solid rgba(255,255,255,.38)!important}
+.leaflet-control-layers label{display:flex;align-items:center;gap:8px;padding:4px 5px;border-radius:10px;cursor:pointer;transition:.18s;background:rgba(255,255,255,.04)}
+.leaflet-control-layers label:hover{background:rgba(255,255,255,.2);transform:translateX(-2px)}
+.leaflet-control-layers input{width:18px;height:18px;accent-color:#8eeb4f;flex:0 0 18px}
+.leaflet-control-layers-toggle{width:46px!important;height:46px!important;border:1px solid rgba(255,255,255,.65);border-radius:14px;background-color:rgba(8,88,82,.92)!important;background-size:27px 27px;box-shadow:0 8px 22px rgba(0,35,32,.38)}
+.leaflet-control-layers-expanded .leaflet-control-layers-toggle{display:none}
+
+/* خلفية بيضاء كاملة للداشبورد */
+body{background:#fff!important;color:#123f3a}
+.panel{background:linear-gradient(145deg,rgba(255,255,255,.98),rgba(235,250,246,.96)),#fff!important;border-color:rgba(8,127,115,.3);box-shadow:0 8px 24px rgba(8,92,82,.14),inset 0 1px rgba(255,255,255,.95)}
+header.panel{--tint:#fff}
+.panel h3,header h1{color:#075c55}
+header small,.kpi span,.road-title small,.road-total>span{color:#376d67}
+.kpi b{color:#075c55}
+.right .panel,.left .panel,.bottom .panel{--tint:#fff;border-color:rgba(8,127,115,.28)}
+.map-wrap .insight strong,.map-wrap .insight span,.map-wrap .insight small{color:#075c55}
+.sev.panel,.eqc.panel{background:linear-gradient(145deg,#f7fffd,#e3f7f2)!important}
+.leaflet-control-layers-expanded{padding-right:14px!important}
+@media(max-width:1000px){.leaflet-control-layers{min-width:215px;font-size:14px;padding:10px}.leaflet-control-layers input{width:16px;height:16px}}

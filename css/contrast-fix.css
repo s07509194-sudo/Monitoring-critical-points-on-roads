@@ -1,0 +1,22 @@
+/* إصلاح التباين: كروت أوضح وشريط خطورة مقروء */
+.secs .sec{background:linear-gradient(145deg,rgba(190,216,208,.98),rgba(137,181,169,.92))!important;border:1px solid rgba(7,92,84,.5);border-top:5px solid var(--c);box-shadow:0 8px 24px rgba(4,74,67,.2),inset 0 1px rgba(255,255,255,.75)}
+.secs .sec .nm{color:#064f49;font-size:15px;font-weight:800}
+.secs .sec .nm span:last-child{color:#256b63!important}
+.secs .sec .tot{color:#064f49!important;font-size:32px;font-weight:900;text-shadow:0 1px rgba(255,255,255,.55)}
+.secs .sec .bar{color:#064f49;font-size:13px;font-weight:900}
+.secs .sec .bar i{box-shadow:0 0 0 1px rgba(255,255,255,.55)}
+.severity-bar{background:linear-gradient(145deg,rgba(4,96,86,.97),rgba(11,139,112,.94))!important;border:1px solid rgba(255,255,255,.62)!important;box-shadow:0 8px 22px rgba(0,65,56,.3),inset 0 1px rgba(255,255,255,.35)!important}
+.severity-bar .sev-btn{color:#fff!important;background:rgba(255,255,255,.17)!important;border-color:rgba(255,255,255,.62)!important;text-shadow:0 1px 2px rgba(0,55,46,.45)}
+.severity-bar .sev-btn:hover,.severity-bar .sev-btn.active{background:linear-gradient(145deg,rgba(255,255,255,.42),rgba(5,100,87,.5))!important;color:#fff!important}
+.severity-bar .count,.severity-bar .sev-reset{color:#fff!important;font-weight:900;text-shadow:0 1px 2px rgba(0,55,46,.45)}
+.severity-bar .sev-reset{border-color:rgba(255,255,255,.7)!important;background:rgba(255,255,255,.2)!important}
+
+/* لمعة زجاجية ناعمة مع الحفاظ على درجة ألوان كروت النطاقات */
+.secs .sec{position:relative;overflow:hidden;box-shadow:0 8px 24px rgba(4,74,67,.2),inset 0 1px 2px rgba(255,255,255,.82),inset 0 -10px 22px rgba(8,92,84,.12)}
+.secs .sec:before{content:"";position:absolute;inset:1px 8% auto 8%;height:34%;border-radius:999px;background:linear-gradient(180deg,rgba(255,255,255,.54),rgba(255,255,255,.06));filter:blur(2px);opacity:.78;pointer-events:none;animation:cardGlassShine 5.5s ease-in-out infinite}
+.secs .sec>*{position:relative;z-index:1}
+@keyframes cardGlassShine{0%,100%{opacity:.42;transform:translateX(-3%)}50%{opacity:.88;transform:translateX(3%)}}
+
+/* لوحة التفاصيل المرتبطة */
+.insight strong,.insight span,.insight small{color:#075c55!important;font-weight:800!important}
+.insight .reset{color:#064f49!important;background:linear-gradient(145deg,#e6fff4,#b8e6d5)!important;border:1px solid rgba(6,92,82,.45)!important;font-weight:900!important;text-shadow:none!important;box-shadow:0 3px 10px rgba(6,92,82,.16),inset 0 1px rgba(255,255,255,.8)}

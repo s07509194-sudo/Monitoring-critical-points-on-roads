@@ -1,7 +1,7 @@
 // تحميل البيانات من مجلد data (يحتاج تشغيل المشروع عبر Live Server)
-const [meta,pts,mun,roadsGj,PR,CON]=await Promise.all(
-  ['data/meta.json','data/points.json','data/municipality.geojson','data/roads.geojson','data/proposals.json','data/contractors.json'].map(u=>fetch(u).then(r=>r.json())));
-const D={sectors:meta.sectors,cats:meta.cats,pts,mun,roads:roadsGj};
+const [meta,pts,mun,roadsGj,PR,CON,rainTrapsGj,wadiNetworkGj]=await Promise.all(
+  ['data/meta.json','data/points.json','data/municipality.geojson','data/roads.geojson','data/proposals.json','data/contractors.json','data/rain-traps/rain-traps.geojson','data/wadi-network/wadi-network.geojson'].map(u=>fetch(u).then(r=>r.json())));
+const D={sectors:meta.sectors,cats:meta.cats,pts,mun,roads:roadsGj,rainTraps:rainTrapsGj,wadiNetwork:wadiNetworkGj};
 const SEV=[{n:'عالية الخطورة',c:'#ff2d55'},{n:'متوسطة الخطورة',c:'#ffc400'},{n:'منخفضة الخطورة',c:'#2ee59d'}];
 const SEC=D.sectors, P=D.pts;
 // ترتيب العرض من اليمين إلى اليسار: شمال، جنوب، شرق، غرب، مع بقاء فهارس البيانات كما هي
@@ -72,7 +72,10 @@ const roads=L.geoJSON(D.roads,{style:{color:'#fff',weight:2,opacity:.75},onEachF
 const ptLayer=L.layerGroup().addTo(map);
 const propLayer=L.layerGroup().addTo(map);
 const cv=L.canvas({padding:.5});
-L.control.layers({'صور فضائية (Esri)':sat,'خريطة شوارع':osm},{'الطرق المحورية':roads,'أسماء المواقع':lbl},{collapsed:true}).addTo(map);
+const rainTraps=L.geoJSON(D.rainTraps,{pointToLayer:(f,latlng)=>L.circleMarker(latlng,{renderer:cv,radius:5,color:'#fff',weight:1.2,fillColor:'#ffd166',fillOpacity:.95}),onEachFeature:(f,l)=>l.bindPopup(`<b>مصيدة تصريف مياه الأمطار</b><br>${f.properties.name||'موقع مصيدة'}`)}).addTo(map);
+map.createPane('wadiPane');map.getPane('wadiPane').style.zIndex=350;
+const wadiNetwork=L.geoJSON(D.wadiNetwork,{pane:'wadiPane',renderer:L.canvas({pane:'wadiPane',padding:.5}),style:{color:'#4cc9f0',weight:1,opacity:.9,fillColor:'#2a9df4',fillOpacity:.38},onEachFeature:(f,l)=>l.bindTooltip(`مجرى وادي${f.properties.area?` – مساحة ${f.properties.area.toLocaleString('en-US')} م²`:''}`,{sticky:true})}).addTo(map);
+L.control.layers({'صور فضائية (Esri)':sat,'خريطة شوارع':osm},{'الطرق المحورية':roads,'شبكة الأودية':wadiNetwork,'مصائد تصريف مياه الأمطار':rainTraps,'أسماء المواقع':lbl},{collapsed:true,position:'topright'}).addTo(map);
 map.setView([24.47,39.6],11);
 
 
@@ -89,12 +92,12 @@ const gl=(cols,dir)=>ctx=>{
 const edge={borderColor:'rgba(255,255,255,.85)',borderWidth:2};
 Chart.register({id:'glow',beforeDatasetDraw(c){c.ctx.save();c.ctx.shadowColor='rgba(15,0,35,.55)';c.ctx.shadowBlur=14;c.ctx.shadowOffsetY=5},afterDatasetDraw(c){c.ctx.restore()}});
 // وسيلة الإيضاح بألوان صافية (بدل التدرج)
-const lgd=(cols,byDataset)=>({position:'bottom',rtl:true,textDirection:'rtl',labels:{color:'#fff',boxWidth:14,boxHeight:14,font:{size:14,weight:'800'},generateLabels:ch=>(byDataset?ch.data.datasets:ch.data.labels).map((x,i)=>({text:byDataset?x.label:x,fontColor:'#fff',fillStyle:cols[i],strokeStyle:'#fff',lineWidth:1.5,hidden:byDataset?!ch.isDatasetVisible(i):!ch.getDataVisibility(i),index:i,datasetIndex:i}))}});
+const lgd=(cols,byDataset)=>({position:'bottom',rtl:true,textDirection:'rtl',labels:{color:'#15534d',boxWidth:14,boxHeight:14,font:{size:14,weight:'800'},generateLabels:ch=>(byDataset?ch.data.datasets:ch.data.labels).map((x,i)=>({text:byDataset?x.label:x,fontColor:'#15534d',fillStyle:cols[i],strokeStyle:'#15534d',lineWidth:1.5,hidden:byDataset?!ch.isDatasetVisible(i):!ch.getDataVisibility(i),index:i,datasetIndex:i}))}});
 const CATC=['#ff6ad5','#22d3ee','#ffc400','#5b8cff','#ff8a3d','#2ee59d'];
 const SECC=SEC.map(s=>s.c), SEVC=SEV.map(s=>s.c);
 
 /* ---------- charts ---------- */
-Chart.defaults.color='#ffffff';Chart.defaults.font.family="Tajawal,Tahoma,sans-serif";Chart.defaults.font.size=14;Chart.defaults.font.weight='700';
+Chart.defaults.color='#15534d';Chart.defaults.font.family="Tajawal,Tahoma,sans-serif";Chart.defaults.font.size=14;Chart.defaults.font.weight='700';
 Chart.defaults.borderColor='rgba(255,255,255,.18)';Chart.defaults.maintainAspectRatio=false;Chart.defaults.animation.duration=900;
 Chart.register(ChartDataLabels);
 Chart.defaults.set('plugins.datalabels',{color:'#fff',font:{weight:'800',size:15},textStrokeColor:'rgba(0,35,40,.9)',textStrokeWidth:3,display:c=>c.dataset.data[c.dataIndex]>0});
@@ -107,7 +110,8 @@ const ch={
  c4:mk('c4',{type:'bar',data:{labels:D.cats,datasets:[{data:[],backgroundColor:gl(CATC,'h'),...edge,borderRadius:8}]},options:{indexAxis:'y',layout:{padding:{left:30}},scales:{x:{reverse:true,ticks:{precision:0}},y:{position:'right'}},plugins:{legend:{display:false},tooltip:tip,datalabels:{anchor:'end',align:'end'}}}}),
  c5:mk('c5',{type:'bar',data:{labels:SEC.map(s=>s.n),datasets:SEV.map(s=>({label:s.n,data:[],backgroundColor:gl(s.c,'v'),...edge,borderRadius:6}))},options:{scales:{x:{stacked:true},y:{stacked:true,ticks:{precision:0},position:'right'}},plugins:{legend:lgd(SEVC,true),tooltip:tip}}}),
  c6:mk('c6',{type:'bar',data:{labels:SEC.map(s=>s.n),datasets:[{data:[],backgroundColor:gl(SECC,'h'),...edge,borderRadius:8}]},options:{indexAxis:'y',layout:{padding:{left:40}},scales:{x:{reverse:true,max:100,ticks:{callback:v=>v+'%'}},y:{position:'right'}},plugins:{legend:{display:false},tooltip:{...tip,callbacks:{label:c=>c.parsed.x.toFixed(1)+'%'}},datalabels:{anchor:'end',align:'end',display:true,formatter:v=>v.toFixed(1)+'%'}}}})
-};
+	};
+Object.values(ch).forEach(c=>{if(c.options.scales)Object.values(c.options.scales).forEach(s=>{s.grid={...(s.grid||{}),display:true,color:'rgba(21,83,77,.24)',lineWidth:1};s.border={...(s.border||{}),color:'rgba(21,83,77,.34)'}})});
 
 /* ---------- linked insight + severity rail ---------- */
 function setInsight(title, rows, colour='#8EEB4F'){
