@@ -1,7 +1,7 @@
 // تحميل البيانات من مجلد data (يحتاج تشغيل المشروع عبر Live Server)
-const [meta,pts,mun,roadsGj,PR,CON,rainTrapsGj,wadiNetworkGj]=await Promise.all(
-  ['data/meta.json','data/points.json','data/municipality.geojson','data/roads.geojson','data/proposals.json','data/contractors.json','data/rain-traps/rain-traps.geojson','data/wadi-network/wadi-network.geojson'].map(u=>fetch(u).then(r=>r.json())));
-const D={sectors:meta.sectors,cats:meta.cats,pts,mun,roads:roadsGj,rainTraps:rainTrapsGj,wadiNetwork:wadiNetworkGj};
+const [meta,pts,mun,roadsGj,PR,CON,rainTrapsGj,wadiNetworkGj,tunnelsGj,tunnelDetails]=await Promise.all(
+  ['data/meta.json','data/points.json','data/municipality.geojson','data/roads.geojson','data/proposals.json','data/contractors.json','data/rain-traps/rain-traps.geojson','data/wadi-network/wadi-network.geojson','data/tunnels.geojson','data/tunnel-details.json'].map(u=>fetch(u).then(r=>r.json())));
+const D={sectors:meta.sectors,cats:meta.cats,pts,mun,roads:roadsGj,rainTraps:rainTrapsGj,wadiNetwork:wadiNetworkGj,tunnels:tunnelsGj};
 const SEV=[{n:'عالية الخطورة',c:'#ff2d55'},{n:'متوسطة الخطورة',c:'#ffc400'},{n:'منخفضة الخطورة',c:'#2ee59d'}];
 const SEC=D.sectors, P=D.pts;
 // ترتيب العرض من اليمين إلى اليسار: شمال، جنوب، شرق، غرب، مع بقاء فهارس البيانات كما هي
@@ -10,6 +10,7 @@ const selSec=new Set(SEC.map((_,i)=>i)), selSev=new Set([0,1,2]);
 const selCat=new Set(D.cats.map((_,i)=>i));
 let insightFilter=null;
 let roadMode=false;
+let tunnelMode=false;
 // مواقع تمركز المعدات المقترحة أثناء الحالة المطرية (data/proposals.json)
 const PROP={n:'مواقع تجمع المعدات',c:'#a855f7'};let showProp=true;
 const selMat=[0,1,2].map(()=>new Set(SEC.map((_,i)=>i)));   // لكل مستوى خطورة: القطاعات المحددة
@@ -29,6 +30,10 @@ function pointToSegmentMeters(p,a,b){
 const nearAxialRoad=p=>roadSegments.some(([a,b])=>pointToSegmentMeters(p,a,b)<=70);
 const baseVis=p=>selSec.has(p.s)&&selSev.has(p.v)&&selMat[p.v].has(p.s)&&selCat.has(p.c);
 const vis=p=>baseVis(p)&&(!roadMode||nearAxialRoad(p));
+const tunnelName=f=>f.properties?.ASSET_NAME||`نفق ${f.properties?._id||''}`;
+const tunnelCode=f=>f.properties?.SYSTEM_COD||'—';
+const tunnelLength=f=>Number(f.properties?.SHAPE_Leng||0);
+const tunnelPopupHtml=f=>{const d=tunnelDetails[(f.properties?._id||1)-1]||{};const phone=(v)=>v&&v!=='—'?`<a href="tel:${v}">${v}</a>`:'—';return `<div class="tunnel-popup"><h2>${d.name||tunnelName(f)}</h2><div class="tunnel-detail"><span>كود النفق</span><b>${tunnelCode(f)}</b></div><div class="tunnel-detail"><span>طول الأصل</span><b>${d.length||tunnelLength(f).toLocaleString('en-US',{maximumFractionDigits:1})} م</b></div><div class="tunnel-detail"><span>اسم الشركة</span><b>${d.company||'غير محدد'}</b></div><div class="tunnel-detail"><span>المهندس المسؤول</span><b>${d.engineer||'—'}</b></div><div class="tunnel-detail"><span>رقم تواصل المهندس</span><b>${phone(d.engineerPhone)}</b></div><div class="tunnel-detail"><span>الفرقة الميدانية</span><b>${d.team||'غير محدد'}</b></div><div class="tunnel-detail"><span>اسم المراقب</span><b>${d.supervisor||'غير محدد'}</b></div><div class="tunnel-detail"><span>رقم تواصل المراقب</span><b>${phone(d.supervisorPhone)}</b></div><div class="tunnel-detail"><span>المعدات المتاحة</span><b>${d.equipment||'غير محدد'}</b></div><div class="tunnel-detail"><span>المضخات</span><b>${d.pumps||'—'}</b></div><div class="tunnel-detail"><span>المولدات</span><b>${d.generators||'—'}</b></div><div class="tunnel-detail"><span>وايتات الشفط</span><b>${d.vacuumTrucks||'—'}</b></div><div class="tunnel-detail"><span>فتحات التصريف</span><b>${d.drainOpenings||'—'}</b></div><div class="tunnel-detail"><span>إجمالي المعدات</span><b>${d.totalEquipment||'—'}</b></div></div>`};
 // المساندة وقت الذروة: أقرب موقع تجمع في قطاع آخر (مسافة بالكيلومتر)
 const hav=(a,b)=>{const q=Math.PI/180,dy=(b.y-a.y)*q,dx=(b.x-a.x)*q,h=Math.sin(dy/2)**2+Math.cos(a.y*q)*Math.cos(b.y*q)*Math.sin(dx/2)**2;return 12742*Math.asin(Math.sqrt(h))};
 const near=(ref,list)=>list.reduce((b,q)=>{const d=hav(ref,q);return !b||d<b.d?{q,d}:b},null);
@@ -82,7 +87,17 @@ function syncRainTraps(){
 }
 map.createPane('wadiPane');map.getPane('wadiPane').style.zIndex=350;
 const wadiNetwork=L.geoJSON(D.wadiNetwork,{pane:'wadiPane',renderer:L.canvas({pane:'wadiPane',padding:.5}),style:{color:'#4cc9f0',weight:1,opacity:.9,fillColor:'#2a9df4',fillOpacity:.38},onEachFeature:(f,l)=>l.bindTooltip(`مجرى وادي${f.properties.area?` – مساحة ${f.properties.area.toLocaleString('en-US')} م²`:''}`,{sticky:true})}).addTo(map);
-L.control.layers({'صور فضائية (Esri)':sat,'خريطة شوارع':osm},{'الطرق المحورية':roads,'شبكة الأودية':wadiNetwork,'مصائد تصريف مياه الأمطار':rainTraps,'أسماء المواقع':lbl},{collapsed:true,position:'topright'}).addTo(map);
+const tunnels=L.geoJSON(D.tunnels,{interactive:true,style:{color:'#ff7a00',weight:9,opacity:.98},onEachFeature:(f,l)=>{
+  l.bindTooltip(tunnelName(f),{sticky:true,direction:'top',className:'tunnel-tooltip'});
+  l.on('click',e=>{l.bringToFront();l.setStyle({color:'#8eeb4f',weight:11,opacity:1});L.popup({maxWidth:560,minWidth:390,autoPan:true}).setLatLng(e.latlng).setContent(tunnelPopupHtml(f)).openOn(map)});
+}});
+// احتياطي للنقر على خطوط Canvas: يحدد أقرب نفق ضمن 24 بكسل ويفتح تفاصيله.
+const pointSegmentDistance=(p,a,b)=>{const dx=b.x-a.x,dy=b.y-a.y,t=Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.y-a.y)*dy)/(dx*dx+dy*dy||1)));return Math.hypot(p.x-(a.x+t*dx),p.y-(a.y+t*dy))};
+map.on('click',e=>{if(!tunnelMode)return;const p=map.latLngToContainerPoint(e.latlng);let best=null;
+  tunnels.eachLayer((l,i)=>{const f=l.feature||D.tunnels.features[i],ll=l.getLatLngs(),parts=Array.isArray(ll[0])?ll:[ll];parts.forEach(part=>{for(let j=1;j<part.length;j++){const a=map.latLngToContainerPoint(part[j-1]),b=map.latLngToContainerPoint(part[j]),d=pointSegmentDistance(p,a,b);if(!best||d<best.d)best={d,f,l}}})});
+  if(best&&best.d<=24){best.l.bringToFront();best.l.setStyle({color:'#8eeb4f',weight:11,opacity:1});L.popup({maxWidth:560,minWidth:390,autoPan:true}).setLatLng(e.latlng).setContent(tunnelPopupHtml(best.f)).openOn(map)}
+});
+L.control.layers({'صور فضائية (Esri)':sat,'خريطة شوارع':osm},{'الطرق المحورية':roads,'الأنفاق':tunnels,'شبكة الأودية':wadiNetwork,'مصائد تصريف مياه الأمطار':rainTraps,'أسماء المواقع':lbl},{collapsed:true,position:'topright'}).addTo(map);
 map.setView([24.47,39.6],11);
 
 
@@ -123,6 +138,7 @@ Object.values(ch).forEach(c=>{if(c.options.scales)Object.values(c.options.scales
 /* ---------- linked insight + severity rail ---------- */
 function setInsight(title, rows, colour='#8EEB4F'){
   const box=$('insight');
+  if(!box)return; // تم إلغاء جدول التفاصيل المرتبطة
   const safe=rows.slice(0,80);
   box.innerHTML=`<div><strong>${title}</strong><span>${rows.length} نقطة مرتبطة</span><button class="reset" id="resetInsight">إظهار الكل</button><div class="detail-grid">${safe.map(p=>`<div class="detail-item" style="--k:${SEV[p.v].c}"><b>${p.id}</b> · ${p.d}<br><small>${SEC[p.s].n} · ${SEV[p.v].n}</small></div>`).join('')||'<small>لا توجد نقاط مطابقة للتحديد الحالي</small>'}</div></div>`;
   $('resetInsight').onclick=()=>{insightFilter=null;selCat.clear();D.cats.forEach((_,i)=>selCat.add(i));update(false);setInsight('تفاصيل البيانات المرتبطة',P.filter(vis));};
@@ -160,7 +176,7 @@ ch.c6.options.onClick=(_,els)=>{if(els[0])focusChart('sector',els[0].index,null,
 function resetDashboard(){
   SEC.forEach((_,i)=>{selSec.add(i);selEq.add(i);selMat.forEach(m=>m.add(i))});
   SEV.forEach((_,i)=>selSev.add(i));D.cats.forEach((_,i)=>selCat.add(i));
-  showProp=true;roadMode=false;insightFilter=null;update(true);setInsight('تفاصيل البيانات المرتبطة',P.filter(vis));
+  showProp=true;roadMode=false;tunnelMode=false;document.body.classList.remove('tunnel-focus');insightFilter=null;update(true);setInsight('تفاصيل البيانات المرتبطة',P.filter(vis));
 }
 function renderRoadCard(){
   const selected=[...selSec];
@@ -169,6 +185,13 @@ function renderRoadCard(){
   $('roadCard').innerHTML=`<div class="road-title"><span class="road-icon" aria-hidden="true"><i></i></span><div><h3>الطرق المحورية</h3><small class="road-subtitle">${roadMode?'مفعّل · نقاط ضمن 70 م':'اضغط لإظهار نقاط الطرق المحورية'}</small></div></div><div class="road-points"><span class="points-icon" aria-hidden="true"><i></i></span><span class="road-count-label">إجمالي نقاط الطرق المحورية</span><b class="road-count-value">${roadCount}</b></div><div class="road-total"><span>إجمالي أطوال الطرق (المحورية)</span><strong>${km.toFixed(2)} <small>كم</small></strong></div>`;
   $('roadCard').classList.toggle('active',roadMode);
   $('roadCard').onclick=()=>{if(roadMode){roadMode=false;resetDashboard();return}roadMode=true;insightFilter=null;update(true);setInsight('نقاط الطرق المحورية ضمن نطاق 70 مترًا',P.filter(vis));};
+}
+function renderTunnelCard(){
+  const total=D.tunnels.features.length;
+  const km=D.tunnels.features.reduce((t,f)=>t+tunnelLength(f),0)/1000;
+  $('tunnelCard').innerHTML=`<div class=\"road-title\"><span class=\"road-icon\" aria-hidden=\"true\"><i></i></span><div><h3>الأنفاق</h3><small class=\"road-subtitle\">${tunnelMode?'مفعّل · عرض الأنفاق فقط':'اضغط لإظهار الأنفاق فقط'}</small></div></div><div class=\"road-points\"><span class=\"points-icon\" aria-hidden=\"true\"><i></i></span><span class=\"road-count-label\">إجمالي الأنفاق</span><b class=\"road-count-value\">${total}</b></div><div class=\"road-total\"><span>إجمالي أطوال الأنفاق</span><strong>${km.toFixed(2)} <small>كم</small></strong></div>`;
+  $('tunnelCard').classList.toggle('active',tunnelMode);
+  $('tunnelCard').onclick=()=>{tunnelMode=!tunnelMode;roadMode=false;document.body.classList.toggle('tunnel-focus',tunnelMode);update(true)};
 }
 document.getElementById('resetHeader').onclick=resetDashboard;
 
@@ -231,16 +254,26 @@ function renderControls(){
 
 /* ---------- update ---------- */
 function update(fit){
-  const F=P.filter(vis);
+  const F=tunnelMode?[]:P.filter(vis);
   renderControls();
+  renderTunnelCard();
   renderSeverityBar(F);
   const hi=F.filter(p=>p.v==0).length;
   countTo($('k1'),'k1',F.length);countTo($('k2'),'k2',hi);countTo($('k3'),'k3',F.length?Math.round(hi/F.length*100):0,'%');
   // map
-  secLayers.forEach(l=>l.setStyle({opacity:selSec.has(l.idx)?1:.15,fillOpacity:selSec.has(l.idx)?.16:0}));
+  secLayers.forEach(l=>l.setStyle({opacity:tunnelMode?0:(selSec.has(l.idx)?1:.15),fillOpacity:tunnelMode?0:(selSec.has(l.idx)?.16:0)}));
   ptLayer.clearLayers();propLayer.clearLayers();
+  if(tunnelMode){
+    [roads,rainTraps,wadiNetwork,lbl].forEach(l=>{if(map.hasLayer(l))map.removeLayer(l)});
+    if(!map.hasLayer(tunnels))tunnels.addTo(map);
+    const b=tunnels.getBounds();if(fit&&b.isValid())map.fitBounds(b,{padding:[40,40],maxZoom:15});
+  }else{
+    if(map.hasLayer(tunnels))map.removeLayer(tunnels);
+    if(!map.hasLayer(roads))roads.addTo(map);if(!map.hasLayer(wadiNetwork))wadiNetwork.addTo(map);if(!map.hasLayer(lbl))lbl.addTo(map);
+    if(!roadMode&&!map.hasLayer(rainTraps))rainTraps.addTo(map);
+  }
   const PF=showProp?PR.filter(p=>selSec.has(p.s)&&selEq.has(p.s)):[];countTo($('k4'),'k4',PF.length);
-  PF.forEach(p=>{
+  if(!tunnelMode)PF.forEach(p=>{
     const sp=p.sup;let line;
     L.marker([p.y,p.x],{zIndexOffset:1000,icon:L.divIcon({className:'',html:'<div class="eq">🚛</div>',iconSize:[34,34],iconAnchor:[17,17]})})
      .bindPopup(`<b>${p.id}</b> <span class="pill" style="background:${PROP.c};color:#fff">مقترح</span><br>${PROP.n}<br>القطاع: ${SEC[p.s].n}<br>المقاول المسؤول: ${conName(SEC[p.s].n)||'لم يُحدَّد بعد'}<br>${sp?`الأقرب للمساندة: ${sp.q.id} – ${SEC[sp.q.s].n} (${sp.d.toFixed(1)} كم)<br>مقاول المساندة: ${conName(SEC[sp.q.s].n)||'لم يُحدَّد بعد'}<br>`:''}الإحداثيات: ${p.y}, ${p.x}<br><a target="_blank" href="https://www.google.com/maps?q=${p.y},${p.x}">فتح الموقع في خرائط جوجل</a>`)
@@ -250,7 +283,7 @@ function update(fit){
     const m=L.circleMarker([p.y,p.x],{renderer:cv,radius:p.v==0?7:6,color:'#fff',weight:1.2,fillColor:SEV[p.v].c,fillOpacity:.95});
     m.bindPopup(`<b>${p.id}</b> <span class="pill" style="background:${SEV[p.v].c}">${SEV[p.v].n}</span><br>القطاع: ${SEC[p.s].n}<br>الحي: ${p.d}<br>المشكلة: ${p.p=='-'?'غير محددة':p.p}<br><a target="_blank" href="https://www.google.com/maps?q=${p.y},${p.x}">فتح الموقع في خرائط جوجل</a>`);
     ptLayer.addLayer(m);});
-  syncRainTraps();
+  if(!tunnelMode)syncRainTraps();
   if(fit&&(F.length||PF.length))map.fitBounds(L.latLngBounds(F.concat(PF).map(p=>[p.y,p.x])),{padding:[40,40],maxZoom:14});
   // charts
   ch.c1.data.datasets[0].data=cnt(F,p=>p.v,3);
@@ -262,7 +295,7 @@ function update(fit){
   ch.c5.data.datasets.forEach((d,v)=>d.data=SEC.map((_,s)=>F.filter(p=>p.s==s&&p.v==v).length));
   ch.c6.data.datasets[0].data=SEC.map((_,s)=>{const a=P.filter(p=>p.s==s);return selSec.has(s)?a.filter(p=>p.v==0).length/a.length*100:0});
   Object.values(ch).forEach(c=>c.update());
-  if(!$('insight').querySelector('.detail-grid') && !insightFilter)setInsight('تفاصيل البيانات المرتبطة',F);
+  if($('insight') && !$('insight').querySelector('.detail-grid') && !insightFilter)setInsight('تفاصيل البيانات المرتبطة',F);
 }
 update(true);
 setTimeout(()=>document.body.classList.remove('boot'),2400);

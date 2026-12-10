@@ -1,0 +1,66 @@
+/* تقليل ارتفاع صف الكروت العلوي (إزالة المساحات الفارغة) */
+.filters{gap:10px}
+.road-card{min-height:0!important;padding:8px 14px!important;gap:4px!important}
+.road-card .road-points{padding-top:5px!important;gap:8px!important}
+.road-card .road-total{padding-top:0!important}
+.road-card .road-count-value{font-size:24px!important}
+.road-icon{width:28px;height:28px}
+.secs{gap:8px}
+.sec{padding:6px 12px!important}
+.sec .tot{font-size:26px!important;line-height:1!important}
+.sec .bars{padding-top:4px!important}
+.sev,.eqc{gap:4px!important;padding-top:8px!important;padding-bottom:8px!important}
+.sev h3,.eqc h3{margin:0 0 2px!important}
+.chip{padding:3px 10px!important}
+
+/* كارت الأنفاق: نفس ألوان وشكل كارت الطرق المحورية */
+.tunnel-card{min-width:260px;flex:0 1 285px;display:flex;align-items:center;gap:10px;position:relative;overflow:hidden;cursor:pointer;background:linear-gradient(145deg,rgba(255,255,255,.25),rgba(255,255,255,.05)),rgba(3,70,65,.72);border-color:rgba(142,235,79,.42);padding:8px 14px!important}
+.tunnel-card.active{background:linear-gradient(145deg,rgba(142,235,79,.38),rgba(255,255,255,.08)),rgba(1,49,58,.92);border-color:#8eeb4f;box-shadow:0 0 24px rgba(142,235,79,.42),inset 0 1px rgba(255,255,255,.35)}
+.tunnel-title{display:flex;align-items:center;gap:8px;flex:1;position:relative}
+.tunnel-title h3{margin:0;color:#fff;font-size:14px}
+.tunnel-title small{display:block;color:#fff;font-size:10px;font-weight:800;white-space:nowrap}
+.tunnel-icon{width:30px;height:30px;display:grid;place-items:center;border-radius:9px;color:#087f73;background:linear-gradient(145deg,#fff,var(--acc));font-size:17px;font-weight:900;box-shadow:0 0 14px rgba(142,235,79,.55),inset 0 2px 3px #fff}
+.tunnel-stat{display:flex;align-items:baseline;gap:4px;white-space:nowrap;color:#fff}
+.tunnel-stat b{font-size:25px;line-height:1;color:var(--acc)}
+.tunnel-stat span,.tunnel-total span{font-size:11px;color:#fff;font-weight:700}
+.tunnel-total{display:flex;flex-direction:column;align-items:flex-end;white-space:nowrap;position:relative}
+.tunnel-total strong{font-size:18px;line-height:1;color:var(--acc)}
+.tunnel-total small{font-size:10px;color:#fff}
+.tunnel-popup{direction:rtl;font-family:'Tajawal',Tahoma,sans-serif;color:#172b2b;padding:4px}
+.tunnel-popup h2{margin:0 0 12px;font-size:22px;line-height:1.45;color:#8a3d00}
+.tunnel-detail{display:flex;justify-content:space-between;gap:24px;border-top:1px solid #e7d4bc;padding:9px 0;font-size:17px;line-height:1.5}
+.tunnel-detail span{color:#6b625b}
+.tunnel-detail b{font-size:18px;color:#202020;text-align:left}
+.tunnel-detail b a{color:#0b6f63;text-decoration:underline;direction:ltr;display:inline-block}
+.leaflet-popup-content:has(.tunnel-popup){max-height:62vh;overflow-y:auto;min-width:360px}
+.tunnel-tooltip{font-size:15px;font-weight:800}
+@media(max-width:1000px){.tunnel-card{flex:1 1 100%}.tunnel-focus #map{min-height:70vh}}
+
+/* ===== شريط الأرقام الرئيسية أسفل الخريطة (بدل جدول التفاصيل) ===== */
+.kpi-band{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.kpi-band .kpi{position:relative;display:flex;align-items:center;gap:14px;min-width:0;padding:16px 18px;text-align:start;overflow:hidden;
+  border:1px solid rgba(21,83,77,.22);border-top:5px solid var(--c);border-radius:20px;
+  background:linear-gradient(145deg,rgba(255,255,255,.96),rgba(214,232,227,.88));
+  box-shadow:0 8px 22px rgba(3,91,80,.16),inset 0 1px rgba(255,255,255,.9)}
+.kpi-band .kpi:first-child{border-inline-start:1px solid rgba(21,83,77,.22)}
+.kpi-band .kpi:after{content:"";position:absolute;inset-inline-end:-26px;bottom:-34px;width:96px;height:96px;border-radius:50%;background:var(--c);opacity:.09}
+.kpi-band .kpi-ic{flex:0 0 auto;width:48px;height:48px;border-radius:14px;display:grid;place-items:center;font-style:normal;font-size:22px;font-weight:800;color:#fff;
+  background:linear-gradient(145deg,var(--c),color-mix(in srgb,var(--c) 70%,#000));box-shadow:0 6px 14px color-mix(in srgb,var(--c) 40%,transparent),inset 0 1px rgba(255,255,255,.5)}
+.kpi-band .kpi b{display:block;font-size:44px;font-weight:800;line-height:1;color:var(--c)!important;letter-spacing:-.5px;font-variant-numeric:tabular-nums}
+.kpi-band .kpi span{display:block;margin-top:6px;font-size:14px;font-weight:700;color:#15534d!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:900px){.kpi-band{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* مطابقة كارت الأنفاق لكارت الطرق المحورية حرفيًا في الشكل والمحتوى */
+.tunnel-card{flex-direction:column!important;align-items:stretch!important;gap:10px!important;width:330px!important;min-width:330px!important;flex:0 0 330px!important;min-height:148px!important;padding:8px 14px!important;overflow:hidden!important;background:linear-gradient(145deg,rgba(255,255,255,.25),rgba(255,255,255,.05)),rgba(3,70,65,.72)!important;border:1px solid rgba(142,235,79,.42)!important}
+.tunnel-card.active{background:linear-gradient(145deg,rgba(142,235,79,.38),rgba(255,255,255,.08)),rgba(1,49,58,.92)!important;border-color:#8eeb4f!important}
+.tunnel-card .road-title{width:100%;flex:0 0 auto;display:flex;align-items:center;gap:8px}
+.tunnel-card .road-title h3{margin:0;color:#fff;font-size:14px}
+.tunnel-card .road-subtitle{display:block;color:#fff!important;font-size:10px;font-weight:800}
+.tunnel-card .road-points{display:grid;grid-template-columns:32px minmax(0,1fr) auto;align-items:center;gap:10px;width:100%;padding-top:5px;border-top:1px solid rgba(255,255,255,.28)}
+.tunnel-card .road-count-label{min-width:0;color:#fff;font-size:14px;font-weight:800;white-space:nowrap}
+.tunnel-card .road-count-value{margin:0;min-width:42px;text-align:center;color:var(--acc)!important;font-size:29px;line-height:1;text-shadow:0 0 12px rgba(142,235,79,.4)}
+.tunnel-card .road-total{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;width:100%;padding-top:0}
+.tunnel-card .road-total>span{color:var(--mut);font-size:12px;font-weight:800}
+.tunnel-card .road-total>strong{font-size:25px;color:var(--acc);white-space:nowrap}
+.tunnel-card .road-total>strong small{font-size:12px;color:var(--mut)}
+@media(max-width:1000px){.tunnel-card{width:100%!important;min-width:0!important;flex:1 1 100%!important}}

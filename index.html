@@ -14,20 +14,16 @@
 <link rel="stylesheet" href="css/color-balance.css">
 <link rel="stylesheet" href="css/chart-glass.css">
 <link rel="stylesheet" href="css/contrast-fix.css">
+<link rel="stylesheet" href="css/compact-cards.css">
 </head>
 <body class="boot">
 <header class="panel">
   <div class="brand"><div class="logo"><img src="img/logo.png" alt="شعار أمانة المدينة المنورة"></div><div><h1>متابعة الحالة المطرية على الطرق بأمانة المدينة المنورة</h1><small>اضغط على أي قطاع أو مستوى خطورة أو جزء من الرسوم لعرض البيانات المرتبطة به</small></div></div>
-  <div class="kpis">
-    <div class="kpi"><b id="k1">0</b><span>إجمالي النقاط المعروضة</span></div>
-    <div class="kpi"><b id="k2" style="color:var(--hi)">0</b><span>عالية الخطورة</span></div>
-    <div class="kpi"><b id="k3">0%</b><span>نسبة العالية</span></div>
-    <div class="kpi"><b id="k4" style="color:#8EEB4F">0</b><span>مواقع تجمع المعدات</span></div>
-  </div>
   <button class="header-reset" id="resetHeader" title="إعادة تهيئة اللوحة">إعادة تهيئة اللوحة</button>
 </header>
 <section class="filters">
   <div class="road-card panel" id="roadCard"></div>
+  <div class="tunnel-card panel" id="tunnelCard"></div>
   <div class="secs" id="secs"></div>
   <div class="sev panel" id="sev"><h3>مستوى الخطورة</h3></div>
   <div class="eqc panel" id="eq"></div>
@@ -40,7 +36,12 @@
   <div class="map-wrap">
     <div id="map"></div>
     <div class="severity-bar" id="severityBar"></div>
-    <div class="insight panel" id="insight"><div><strong>تفاصيل البيانات المرتبطة</strong><span>اضغط على أي تقسيم في الرسوم البيانية لعرض نقاطه هنا</span></div></div>
+    <div class="kpi-band" id="kpiBand">
+      <div class="kpi" style="--c:#0f9d8a"><i class="kpi-ic">◎</i><div><b id="k1">0</b><span>إجمالي النقاط المعروضة</span></div></div>
+      <div class="kpi" style="--c:#e5334f"><i class="kpi-ic">▲</i><div><b id="k2">0</b><span>عالية الخطورة</span></div></div>
+      <div class="kpi" style="--c:#e0a800"><i class="kpi-ic">%</i><div><b id="k3">0%</b><span>نسبة العالية</span></div></div>
+      <div class="kpi" style="--c:#7c3aed"><i class="kpi-ic">⛟</i><div><b id="k4">0</b><span>مواقع تجمع المعدات</span></div></div>
+    </div>
   </div>
   <div class="side left">
     <div class="panel"><h3>نصيب كل قطاع من النقاط الحرجة</h3><div class="cv"><canvas id="c3"></canvas></div></div>
