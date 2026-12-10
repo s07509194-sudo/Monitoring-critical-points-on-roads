@@ -1,0 +1,8 @@
+/* كروت النطاقات الأربعة (شمال/غرب/جنوب/شرق): كلمة "نطاق" في سطر، تحتها اسم النطاق، تحتها العدد، بخط أكبر */
+.secs .sec .nm{display:block;font-size:inherit}
+.secs .sec .sec-top{display:flex;justify-content:space-between;align-items:baseline;gap:8px;line-height:1.2}
+.secs .sec .sec-word{font-size:16px;font-weight:700;color:#256b63}
+.secs .sec .sec-state{font-size:13px;font-weight:700;color:#256b63}
+.secs .sec .sec-name{display:block;font-size:22px;font-weight:800;line-height:1.3;color:#064f49;margin-top:1px}
+.secs .sec .tot{font-size:36px!important;font-weight:900;line-height:1.1!important;margin-top:2px}
+.secs .sec .bar{font-size:14px}

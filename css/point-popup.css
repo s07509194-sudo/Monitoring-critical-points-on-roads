@@ -1,0 +1,13 @@
+/* نافذة النقطة الحرجة بخط أكبر وأقسام واضحة */
+.leaflet-popup-content:has(.pt-popup){max-height:64vh;overflow-y:auto;min-width:400px;margin:12px 14px}
+.pt-popup{direction:rtl;font-family:'Tajawal',Tahoma,sans-serif;font-size:17px;line-height:1.65;color:#172b2b}
+.pt-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px}
+.pt-head h2{margin:0;font-size:22px;color:#0b5d54}
+.pt-head .pill{font-size:15px;padding:3px 12px;border-radius:999px;color:#fff;font-weight:800}
+.pt-sec{margin-top:10px;border-top:2px solid rgba(21,83,77,.18);padding-top:6px}
+.pt-sec h4{margin:0 0 4px;font-size:18px;color:#087f73;font-weight:800}
+.pt-row{display:flex;justify-content:space-between;gap:14px;padding:3px 0;border-bottom:1px dashed rgba(21,83,77,.15)}
+.pt-row span{color:#5a6f6c;font-weight:500;flex:0 0 auto}
+.pt-row b{font-weight:700;text-align:left;word-break:break-word}
+.pt-row a{direction:ltr;unicode-bidi:embed}
+.pt-links{display:flex;flex-direction:column;gap:4px;margin-top:10px;font-size:16px;font-weight:700}

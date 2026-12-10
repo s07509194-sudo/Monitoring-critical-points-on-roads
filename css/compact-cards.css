@@ -13,6 +13,14 @@
 .sev h3,.eqc h3{margin:0 0 2px!important}
 .chip{padding:3px 10px!important}
 
+/* بطاقة اليوم والتاريخ داخل الهيدر */
+.header-date{display:flex;align-items:center;justify-content:flex-start;gap:10px;min-width:235px;margin-inline-start:auto;padding:0;border:0;border-radius:0;background:none;box-shadow:none;color:#fff;direction:rtl}
+.header-date:before{display:none}
+.header-date .date-label{font-size:11px;color:#fff;font-weight:700;line-height:1}
+.header-date strong{font-size:16px;color:#fff;font-weight:800;line-height:1.1;white-space:nowrap}
+.header-date b{padding-inline-start:9px;border-inline-start:0;font-size:13px;color:#fff;font-weight:800;white-space:nowrap}
+@media(max-width:700px){.header-date{order:2;min-width:0;flex:1}.header-date b{font-size:11px}.header-date strong{font-size:14px}}
+
 /* كارت الأنفاق: نفس ألوان وشكل كارت الطرق المحورية */
 .tunnel-card{min-width:260px;flex:0 1 285px;display:flex;align-items:center;gap:10px;position:relative;overflow:hidden;cursor:pointer;background:linear-gradient(145deg,rgba(255,255,255,.25),rgba(255,255,255,.05)),rgba(3,70,65,.72);border-color:rgba(142,235,79,.42);padding:8px 14px!important}
 .tunnel-card.active{background:linear-gradient(145deg,rgba(142,235,79,.38),rgba(255,255,255,.08)),rgba(1,49,58,.92);border-color:#8eeb4f;box-shadow:0 0 24px rgba(142,235,79,.42),inset 0 1px rgba(255,255,255,.35)}
@@ -51,12 +59,12 @@
 @media (max-width:900px){.kpi-band{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 /* مطابقة كارت الأنفاق لكارت الطرق المحورية حرفيًا في الشكل والمحتوى */
-.tunnel-card{flex-direction:column!important;align-items:stretch!important;gap:10px!important;width:330px!important;min-width:330px!important;flex:0 0 330px!important;min-height:148px!important;padding:8px 14px!important;overflow:hidden!important;background:linear-gradient(145deg,rgba(255,255,255,.25),rgba(255,255,255,.05)),rgba(3,70,65,.72)!important;border:1px solid rgba(142,235,79,.42)!important}
+.tunnel-card{flex-direction:column!important;align-items:stretch!important;gap:4px!important;width:auto!important;min-width:235px!important;flex:0 1 255px!important;min-height:148px!important;padding:8px 14px!important;overflow:hidden!important;background:linear-gradient(145deg,rgba(255,255,255,.25),rgba(255,255,255,.05)),rgba(3,70,65,.72)!important;border:1px solid rgba(142,235,79,.42)!important}
 .tunnel-card.active{background:linear-gradient(145deg,rgba(142,235,79,.38),rgba(255,255,255,.08)),rgba(1,49,58,.92)!important;border-color:#8eeb4f!important}
 .tunnel-card .road-title{width:100%;flex:0 0 auto;display:flex;align-items:center;gap:8px}
 .tunnel-card .road-title h3{margin:0;color:#fff;font-size:14px}
 .tunnel-card .road-subtitle{display:block;color:#fff!important;font-size:10px;font-weight:800}
-.tunnel-card .road-points{display:grid;grid-template-columns:32px minmax(0,1fr) auto;align-items:center;gap:10px;width:100%;padding-top:5px;border-top:1px solid rgba(255,255,255,.28)}
+.tunnel-card .road-points{display:grid;grid-template-columns:32px minmax(0,1fr) auto;align-items:center;gap:8px;width:100%;padding-top:5px;border-top:1px solid rgba(255,255,255,.28)}
 .tunnel-card .road-count-label{min-width:0;color:#fff;font-size:14px;font-weight:800;white-space:nowrap}
 .tunnel-card .road-count-value{margin:0;min-width:42px;text-align:center;color:var(--acc)!important;font-size:29px;line-height:1;text-shadow:0 0 12px rgba(142,235,79,.4)}
 .tunnel-card .road-total{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;width:100%;padding-top:0}
@@ -64,3 +72,8 @@
 .tunnel-card .road-total>strong{font-size:25px;color:var(--acc);white-space:nowrap}
 .tunnel-card .road-total>strong small{font-size:12px;color:var(--mut)}
 @media(max-width:1000px){.tunnel-card{width:100%!important;min-width:0!important;flex:1 1 100%!important}}
+
+/* شفافية كروت المؤشرات والأيقونات أسفل الخريطة */
+.kpi-band .kpi{background:linear-gradient(145deg,rgba(255,255,255,.10),rgba(255,255,255,.025))!important;border-color:rgba(255,255,255,.22)!important;box-shadow:0 8px 22px rgba(3,91,80,.10),inset 0 1px rgba(255,255,255,.16)!important;backdrop-filter:blur(8px)}
+.kpi-band .kpi-ic{background:rgba(255,255,255,.10)!important;border:1px solid rgba(255,255,255,.35);box-shadow:0 4px 12px rgba(3,91,80,.12),inset 0 1px rgba(255,255,255,.25)!important}
+.kpi-band .kpi:after{opacity:.04}

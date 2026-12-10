@@ -1,6 +1,6 @@
 // تحميل البيانات من مجلد data (يحتاج تشغيل المشروع عبر Live Server)
-const [meta,pts,mun,roadsGj,PR,CON,rainTrapsGj,wadiNetworkGj,tunnelsGj,tunnelDetails]=await Promise.all(
-  ['data/meta.json','data/points.json','data/municipality.geojson','data/roads.geojson','data/proposals.json','data/contractors.json','data/rain-traps/rain-traps.geojson','data/wadi-network/wadi-network.geojson','data/tunnels.geojson','data/tunnel-details.json'].map(u=>fetch(u).then(r=>r.json())));
+const [meta,pts,mun,roadsGj,PR,CON,rainTrapsGj,wadiNetworkGj,tunnelsGj,tunnelDetails,PD]=await Promise.all(
+  ['data/meta.json','data/points.json','data/municipality.geojson','data/roads.geojson','data/proposals.json','data/contractors.json','data/rain-traps/rain-traps.geojson','data/wadi-network/wadi-network.geojson','data/tunnels.geojson','data/tunnel-details.json','data/point-details.json'].map(u=>fetch(u).then(r=>r.json())));
 const D={sectors:meta.sectors,cats:meta.cats,pts,mun,roads:roadsGj,rainTraps:rainTrapsGj,wadiNetwork:wadiNetworkGj,tunnels:tunnelsGj};
 const SEV=[{n:'عالية الخطورة',c:'#ff2d55'},{n:'متوسطة الخطورة',c:'#ffc400'},{n:'منخفضة الخطورة',c:'#2ee59d'}];
 const SEC=D.sectors, P=D.pts;
@@ -42,6 +42,13 @@ const SUP=SEC.map((_,s)=>{const m=PR.filter(p=>p.s==s),a=m.length?m:P.filter(p=>
   const ref={x:a.reduce((t,p)=>t+p.x,0)/a.length,y:a.reduce((t,p)=>t+p.y,0)/a.length};return near(ref,PR.filter(q=>q.s!=s))});
 const conName=n=>(CON[n]||{}).contractor||'';
 const $=id=>document.getElementById(id);
+function renderHeaderDate(){
+  const now=new Date();
+  const day=new Intl.DateTimeFormat('ar-SA-u-ca-gregory',{weekday:'long'}).format(now);
+  const date=new Intl.DateTimeFormat('ar-SA-u-ca-gregory',{day:'numeric',month:'long',year:'numeric'}).format(now);
+  $('headerDate').innerHTML=`<span class="date-label">اليوم</span><strong>${day}</strong><b>${date}</b>`;
+}
+renderHeaderDate();
 const cnt=(arr,f,n)=>{const a=Array(n).fill(0);arr.forEach(p=>a[f(p)]++);return a};
 const maxBase=Math.max(...SEC.map((_,s)=>Math.max(...[0,1,2].map(v=>P.filter(p=>p.s==s&&p.v==v).length))));
 // أطوال الطرق المعتمدة حسب جدول توزيع الطرق، بترتيب SEC: شمال، غرب، جنوب، شرق
@@ -77,14 +84,22 @@ const roads=L.geoJSON(D.roads,{style:{color:'#fff',weight:2,opacity:.75},onEachF
 const ptLayer=L.layerGroup().addTo(map);
 const propLayer=L.layerGroup().addTo(map);
 const cv=L.canvas({padding:.5});
-const rainTraps=L.geoJSON(D.rainTraps,{pointToLayer:(f,latlng)=>L.circleMarker(latlng,{renderer:cv,radius:5,color:'#fff',weight:1.2,fillColor:'#ffd166',fillOpacity:.95}),onEachFeature:(f,l)=>l.bindPopup(`<b>مصيدة تصريف مياه الأمطار</b><br>${f.properties.name||'موقع مصيدة'}`)}).addTo(map);
+const rainTrapsRaw=L.geoJSON(D.rainTraps,{pointToLayer:(f,latlng)=>L.circleMarker(latlng,{renderer:cv,radius:5.5,color:'#fff',weight:1.6,opacity:.95,fillColor:'#8fe9cf',fillOpacity:.72}),onEachFeature:(f,l)=>l.bindPopup(`<b>مصيدة تصريف مياه الأمطار</b><br>${f.properties.name||'موقع مصيدة'}`)});
+// المصائد (6479 موقعًا) تُعرض كتجمعات: تتجمع عند الابتعاد (zoom out) وتتفكك إلى نقاط منفردة عند الاقتراب (zoom in)
+const trapClusterIcon=c=>{const n=c.getChildCount(),sz=n<100?'s':n<1000?'m':'l',px={s:38,m:46,l:56}[sz];
+  return L.divIcon({html:`<div class=\"trap-cluster trap-${sz}\"><span>${n.toLocaleString('en-US')}</span></div>`,className:'trap-cluster-wrap',iconSize:[px,px]})};
+const rainTraps=L.markerClusterGroup({iconCreateFunction:trapClusterIcon,maxClusterRadius:60,disableClusteringAtZoom:17,spiderfyOnMaxZoom:true,showCoverageOnHover:false,zoomToBoundsOnClick:true,chunkedLoading:true,removeOutsideVisibleBounds:true});
+rainTraps.addLayer(rainTrapsRaw);rainTraps.addTo(map);
+map.on('overlayadd',e=>{if(e.layer===rainTraps)rainTrapsAutoOff=false});
 // عند تفعيل الطرق المحورية تُفصل المصائد وتُقفل من قائمة الطبقات، وعند إلغاء التفعيل ترجع لحالتها السابقة
-let rtRestore=false,prevRoadMode=false;
+let rtRestore=false,prevRoadMode=false,rainTrapsAutoOff=false;
 function syncRainTraps(){
   if(roadMode&&!prevRoadMode){rtRestore=map.hasLayer(rainTraps);if(rtRestore)map.removeLayer(rainTraps);}
   else if(!roadMode&&prevRoadMode){if(rtRestore)map.addLayer(rainTraps);rtRestore=false;}
   prevRoadMode=roadMode;
 }
+// عند اختيار نطاق من الكروت الأربعة تُغلق المصائد تلقائيًا، ويمكن تشغيلها يدويًا من مفتاح الطبقات.
+function disableRainTrapsForSector(){rainTrapsAutoOff=true;if(map.hasLayer(rainTraps))map.removeLayer(rainTraps)}
 map.createPane('wadiPane');map.getPane('wadiPane').style.zIndex=350;
 const wadiNetwork=L.geoJSON(D.wadiNetwork,{pane:'wadiPane',renderer:L.canvas({pane:'wadiPane',padding:.5}),style:{color:'#4cc9f0',weight:1,opacity:.9,fillColor:'#2a9df4',fillOpacity:.38},onEachFeature:(f,l)=>l.bindTooltip(`مجرى وادي${f.properties.area?` – مساحة ${f.properties.area.toLocaleString('en-US')} م²`:''}`,{sticky:true})}).addTo(map);
 const tunnels=L.geoJSON(D.tunnels,{interactive:true,style:{color:'#ff7a00',weight:9,opacity:.98},onEachFeature:(f,l)=>{
@@ -176,7 +191,7 @@ ch.c6.options.onClick=(_,els)=>{if(els[0])focusChart('sector',els[0].index,null,
 function resetDashboard(){
   SEC.forEach((_,i)=>{selSec.add(i);selEq.add(i);selMat.forEach(m=>m.add(i))});
   SEV.forEach((_,i)=>selSev.add(i));D.cats.forEach((_,i)=>selCat.add(i));
-  showProp=true;roadMode=false;tunnelMode=false;document.body.classList.remove('tunnel-focus');insightFilter=null;update(true);setInsight('تفاصيل البيانات المرتبطة',P.filter(vis));
+  showProp=true;roadMode=false;tunnelMode=false;rainTrapsAutoOff=false;document.body.classList.remove('tunnel-focus');insightFilter=null;update(true);setInsight('تفاصيل البيانات المرتبطة',P.filter(vis));
 }
 function renderRoadCard(){
   const selected=[...selSec];
@@ -217,10 +232,10 @@ function renderControls(){
     const a=[0,1,2].map(v=>P.filter(p=>p.s==i&&p.v==v).length), on=v=>selSev.has(v)&&selMat[v].has(i);
     const tot=a.reduce((t,n,v)=>t+(on(v)?n:0),0), pOn=showProp&&selEq.has(i);
     return `<div class="sec ${selSec.has(i)?'':'off'} ${still?'still':''}" data-i="${i}" style="--c:${s.c}">
-      <div class="nm"><span>${s.n}</span><span style="font-size:11px;color:var(--mut)">${selSec.has(i)?'ظاهر':'مخفي'}</span></div>
+      <div class="nm"><div class="sec-top"><b class="sec-word">نطاق</b><span class="sec-state">${selSec.has(i)?'ظاهر':'مخفي'}</span></div><span class="sec-name">${s.n}</span></div>
       <div class="tot" data-i="${i}" data-n="${tot}">${tot}</div>
       <div class="bars">${a.map((n,v)=>`<div class="bar ${on(v)?'':'off'}" style="--k:${SEV[v].c}">${n}<i style="height:${Math.max(n/maxBase*30,2)}px"></i></div>`).join('')}<div class="bar ${pOn?'':'off'}" title="${PROP.n}" style="--k:${PROP.c}">${ce[i]}<i style="height:${Math.max(ce[i]/maxBase*30,2)}px"></i></div></div></div>`}).join('');
-  document.querySelectorAll('.sec').forEach(e=>e.onclick=()=>{const i=+e.dataset.i;toggleSector(i);insightFilter=null;update(true);setInsight(`تفاصيل النطاقات المحددة`,P.filter(p=>selSec.has(p.s)&&selSev.has(p.v)&&selCat.has(p.c)));if(selSec.has(i))flash(i)});
+  document.querySelectorAll('.sec').forEach(e=>e.onclick=()=>{const i=+e.dataset.i;disableRainTrapsForSector();toggleSector(i);insightFilter=null;update(true);setInsight(`تفاصيل النطاقات المحددة`,P.filter(p=>selSec.has(p.s)&&selSev.has(p.v)&&selCat.has(p.c)));if(selSec.has(i))flash(i)});
 
   // كارت مستوى الخطورة: كل مستوى له قائمة منسدلة بالقطاعات
   $('sev').innerHTML='<h3>مستوى الخطورة</h3>'+SEV.map((s,v)=>{
@@ -252,6 +267,23 @@ function renderControls(){
   document.querySelectorAll('.tot').forEach(e=>countTo(e,'t'+e.dataset.i,+e.dataset.n,'',still));
 }
 
+// نافذة النقطة الحرجة: كل بيانات النقطة من ملف الإكسيل (data/point-details.json) مجمّعة في أقسام
+const esc=v=>String(v).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const ptRow=(l,v,tel)=>v?`<div class="pt-row"><span>${l}</span><b>${tel?`<a href="tel:${esc(v)}">${esc(v)}</a>`:esc(v)}</b></div>`:'';
+const ptSec=(t,rows)=>rows.join('')?`<div class="pt-sec"><h4>${t}</h4>${rows.join('')}</div>`:'';
+function pointPopupHtml(p){
+  const d=PD[p.o]||{};
+  const links=`<a target="_blank" href="https://www.google.com/maps?q=${p.y},${p.x}">فتح الموقع في خرائط جوجل</a>`+(d['لينك']?`<a target="_blank" href="${esc(d['لينك'])}">رابط الخريطة الأصلي</a>`:'');
+  return `<div class="pt-popup"><div class="pt-head"><h2>${p.id}</h2><span class="pill" style="background:${SEV[p.v].c}">${SEV[p.v].n}</span></div>`+
+   ptSec('بيانات الموقع',[ptRow('القطاع',SEC[p.s].n),ptRow('البلدية (في الإكسيل)',d['البلدية']),ptRow('الحي',p.d),ptRow('المشكلة',p.p=='-'?'غير محددة':p.p),ptRow('الشارع',d['ARNAME']),ptRow('رقم الشارع',d['MAIN_NO']),ptRow('نوع الشارع',d['STREET_TYPE']),ptRow('الجهة المختصة',d['الجهة_المختصة']),ptRow('رقم السجل (OBJECTID)',String(p.o||'')),ptRow('الإحداثيات',`${p.y}, ${p.x}`)])+
+   ptSec('المسؤول الأول',[ptRow('الجهة',d['المسؤ_الاول']),ptRow('الاسم',d['الاسم']),ptRow('رقم الهاتف',d['رقم_الهاتف'],1)])+
+   ptSec('المسؤول الثاني',[ptRow('الجهة',d['المسؤل_الثانى']),ptRow('الاسم',d['الأسم']),ptRow('رقم الهاتف',d['رقم_الهاتف1'],1)])+
+   ptSec('الاستشاري',[ptRow('الجهة',d['الاستشارى']),ptRow('المسؤول',d['المسؤل']),ptRow('رقم التواصل',d['رقم_التواصل'],1),ptRow('المهندس المشرف',d['المهندس_المشرف']),ptRow('هاتف المهندس المشرف',d['الهاتف'],1)])+
+   ptSec('المسؤول الثالث',[ptRow('الجهة',d['المسؤل_الثالث']),ptRow('الاسم',d['الاسم1']),ptRow('رقم الهاتف',d['هاتف'],1)])+
+   ptSec('مشرف القطاع',[ptRow('الاسم',d['مشرف_القطاع']),ptRow('الجوال',d['جوال'],1)])+
+   `<div class="pt-links">${links}</div></div>`;
+}
+
 /* ---------- update ---------- */
 function update(fit){
   const F=tunnelMode?[]:P.filter(vis);
@@ -270,7 +302,7 @@ function update(fit){
   }else{
     if(map.hasLayer(tunnels))map.removeLayer(tunnels);
     if(!map.hasLayer(roads))roads.addTo(map);if(!map.hasLayer(wadiNetwork))wadiNetwork.addTo(map);if(!map.hasLayer(lbl))lbl.addTo(map);
-    if(!roadMode&&!map.hasLayer(rainTraps))rainTraps.addTo(map);
+    if(!roadMode&&!rainTrapsAutoOff&&!map.hasLayer(rainTraps))rainTraps.addTo(map);
   }
   const PF=showProp?PR.filter(p=>selSec.has(p.s)&&selEq.has(p.s)):[];countTo($('k4'),'k4',PF.length);
   if(!tunnelMode)PF.forEach(p=>{
@@ -281,7 +313,7 @@ function update(fit){
      .on('popupclose',()=>{if(line)map.removeLayer(line)}).addTo(propLayer)});
   F.forEach(p=>{
     const m=L.circleMarker([p.y,p.x],{renderer:cv,radius:p.v==0?7:6,color:'#fff',weight:1.2,fillColor:SEV[p.v].c,fillOpacity:.95});
-    m.bindPopup(`<b>${p.id}</b> <span class="pill" style="background:${SEV[p.v].c}">${SEV[p.v].n}</span><br>القطاع: ${SEC[p.s].n}<br>الحي: ${p.d}<br>المشكلة: ${p.p=='-'?'غير محددة':p.p}<br><a target="_blank" href="https://www.google.com/maps?q=${p.y},${p.x}">فتح الموقع في خرائط جوجل</a>`);
+    m.bindPopup(()=>pointPopupHtml(p),{maxWidth:560,minWidth:400,autoPan:true});
     ptLayer.addLayer(m);});
   if(!tunnelMode)syncRainTraps();
   if(fit&&(F.length||PF.length))map.fitBounds(L.latLngBounds(F.concat(PF).map(p=>[p.y,p.x])),{padding:[40,40],maxZoom:14});

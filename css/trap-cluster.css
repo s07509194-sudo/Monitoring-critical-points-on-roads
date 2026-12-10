@@ -1,0 +1,14 @@
+/* تجمعات مصائد تصريف مياه الأمطار: درجة فاتحة من أخضر الهيدر (#047467 → #16A687) بشكل زجاجي، ويكبر الحجم مع زيادة العدد */
+.trap-cluster-wrap{background:transparent;border:0}
+.trap-cluster{position:relative;width:100%;height:100%;display:flex;align-items:center;justify-content:center;border-radius:50%;overflow:hidden;
+  background:radial-gradient(circle at 30% 24%,rgba(255,255,255,.85) 0%,rgba(190,247,228,.55) 28%,rgba(143,233,207,.5) 62%,rgba(22,166,135,.55) 100%);
+  -webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);
+  border:1.5px solid rgba(255,255,255,.9);
+  box-shadow:0 0 0 4px rgba(143,233,207,.28),0 4px 12px rgba(0,60,52,.4),inset 0 2px 4px rgba(255,255,255,.8),inset 0 -4px 8px rgba(4,116,103,.35);
+  color:#04564c;text-shadow:0 1px 1px rgba(255,255,255,.7);font:800 13px Tajawal,Tahoma,sans-serif;direction:ltr;cursor:pointer}
+/* لمعة زجاجية في أعلى الدائرة */
+.trap-cluster:before{content:"";position:absolute;top:2px;left:16%;right:16%;height:38%;border-radius:50%;background:linear-gradient(180deg,rgba(255,255,255,.75),rgba(255,255,255,0));pointer-events:none}
+.trap-cluster span{position:relative}
+.trap-cluster.trap-m{font-size:14px;box-shadow:0 0 0 6px rgba(143,233,207,.28),0 4px 14px rgba(0,60,52,.45),inset 0 2px 4px rgba(255,255,255,.8),inset 0 -4px 8px rgba(4,116,103,.35)}
+.trap-cluster.trap-l{font-size:15px;box-shadow:0 0 0 8px rgba(143,233,207,.28),0 5px 16px rgba(0,60,52,.5),inset 0 2px 4px rgba(255,255,255,.8),inset 0 -5px 10px rgba(4,116,103,.35)}
+.trap-cluster:hover{filter:brightness(1.07) saturate(1.1)}

@@ -8,6 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/MarkerCluster.css">
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/road-card-overrides.css">
 <link rel="stylesheet" href="css/layers-overrides.css">
@@ -15,10 +16,14 @@
 <link rel="stylesheet" href="css/chart-glass.css">
 <link rel="stylesheet" href="css/contrast-fix.css">
 <link rel="stylesheet" href="css/compact-cards.css">
+<link rel="stylesheet" href="css/trap-cluster.css">
+<link rel="stylesheet" href="css/point-popup.css">
+<link rel="stylesheet" href="css/sector-cards.css">
 </head>
 <body class="boot">
 <header class="panel">
   <div class="brand"><div class="logo"><img src="img/logo.png" alt="شعار أمانة المدينة المنورة"></div><div><h1>متابعة الحالة المطرية على الطرق بأمانة المدينة المنورة</h1><small>اضغط على أي قطاع أو مستوى خطورة أو جزء من الرسوم لعرض البيانات المرتبطة به</small></div></div>
+  <div class="header-date" id="headerDate" aria-label="اليوم والتاريخ"></div>
   <button class="header-reset" id="resetHeader" title="إعادة تهيئة اللوحة">إعادة تهيئة اللوحة</button>
 </header>
 <section class="filters">
@@ -53,6 +58,7 @@
   </div>
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/leaflet.markercluster.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
 <script type="module" src="js/app.js"></script>
