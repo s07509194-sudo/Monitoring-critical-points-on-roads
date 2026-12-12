@@ -149,7 +149,7 @@ const donutState=new WeakMap();
 const rgba=(h,a)=>{const [r,g,b]=rgb(h);return `rgba(${r},${g},${b},${a})`};
 Chart.register({
   id:'proDonut',
-  defaults:{enabled:false,title:'الإجمالي',cut:.55,thin:.84},
+  defaults:{enabled:false,title:'الإجمالي',cut:.55,thin:.84,defaultIndex:null},
   beforeDatasetsDraw(chart,_a,opt){
     if(!opt||!opt.enabled||chart.config.type!=='doughnut')return;
     const meta=chart.getDatasetMeta(0),arcs=meta.data,ds=chart.data.datasets[0],cols=opt.colors,ctx=chart.ctx;
@@ -159,10 +159,12 @@ Chart.register({
     const vals=ds.data.map((v,i)=>chart.getDataVisibility(i)?(+v||0):0),total=vals.reduce((a,b)=>a+b,0);
     const act=chart.getActiveElements();const hov=act.length?act[0].index:-1;
     let big=-1;vals.forEach((v,i)=>{if(v>0&&(big<0||v>vals[big]))big=i});
-    const focus=hov>=0&&vals[hov]>0?hov:big;
-    const k=1-Math.exp(-dt*7.5);let moving=false;
+    // defaultIndex: قطعة تُعرض في المنتصف تلقائيًا (مثل شمال المدينة) بدل الإجمالي، وتتحول للقطعة التي يقف عليها المؤشر
+    const di=opt.defaultIndex,hasHov=hov>=0&&vals[hov]>0,hasDef=di!=null&&vals[di]>0;
+    const showSeg=hasHov||hasDef,focus=hasHov?hov:hasDef?di:big;
+    const k=1-Math.exp(-dt*24);let moving=false;
     vals.forEach((_,i)=>{const t=i===focus?1:0;if(st.th[i]==null)st.th[i]=0;st.th[i]+=(t-st.th[i])*k;if(Math.abs(t-st.th[i])>.004)moving=true});
-    st.tot+=(total-st.tot)*(1-Math.exp(-dt*6));if(Math.abs(total-st.tot)>.4)moving=true;else st.tot=total;
+    const tgt=showSeg?vals[focus]:total;st.tot+=(tgt-st.tot)*(1-Math.exp(-dt*22));if(Math.abs(tgt-st.tot)>.4)moving=true;else st.tot=tgt;
     const a0=arcs[0],cx=a0.x,cy=a0.y,R=a0.outerRadius,rin=R*opt.cut;
     if(R>4){
       ctx.save();
@@ -182,14 +184,15 @@ Chart.register({
         const s0=a.startAngle+gap,e0=a.endAngle-gap,c=cols[i]||cols[0];
         ctx.save();
         ctx.beginPath();ctx.arc(cx,cy,ro,s0,e0);ctx.arc(cx,cy,rin,e0,s0,true);ctx.closePath();
-        const g2=ctx.createRadialGradient(cx,cy,rin,cx,cy,ro),al=.5+.34*th;
-        const [lr,lg,lb]=rgb(c).map(v=>Math.round(v+(255-v)*.45));
-        g2.addColorStop(0,`rgba(${lr},${lg},${lb},${al-.12})`);g2.addColorStop(.55,rgba(c,al));g2.addColorStop(1,rgba(c,Math.min(1,al+.1)));
-        ctx.shadowColor=rgba(c,.38+.2*th);ctx.shadowBlur=8+14*th;ctx.shadowOffsetY=4;
+        const g2=ctx.createRadialGradient(cx,cy,rin,cx,cy,ro),al=.84+.14*th;
+        const base=rgb(c).map(v=>Math.round(v*.86)),sh=(m,t)=>m.map(v=>Math.round(t>=0?v+(255-v)*t:v*(1+t)));
+        const [lr,lg,lb]=sh(base,.16),[dr,dg,db]=sh(base,-.18);
+        g2.addColorStop(0,`rgba(${lr},${lg},${lb},${al-.08})`);g2.addColorStop(.5,`rgba(${base[0]},${base[1]},${base[2]},${al})`);g2.addColorStop(1,`rgba(${dr},${dg},${db},1)`);
+        ctx.shadowColor=rgba(c,.45+.2*th);ctx.shadowBlur=8+14*th;ctx.shadowOffsetY=4;
         ctx.fillStyle=g2;ctx.fill();
         ctx.shadowColor='transparent';ctx.lineJoin='round';ctx.lineWidth=2;ctx.strokeStyle='rgba(255,255,255,.88)';ctx.stroke();
         // لمعة زجاجية على الحافة الخارجية
-        if(e0-s0>.12){ctx.beginPath();ctx.arc(cx,cy,ro-3.5,s0+.05,e0-.05);ctx.lineWidth=2.5;ctx.lineCap='round';ctx.strokeStyle=`rgba(255,255,255,${.35+.3*th})`;ctx.stroke()}
+        if(e0-s0>.12){ctx.beginPath();ctx.arc(cx,cy,ro-3.5,s0+.05,e0-.05);ctx.lineWidth=2.5;ctx.lineCap='round';ctx.strokeStyle=`rgba(255,255,255,${.22+.2*th})`;ctx.stroke()}
         ctx.restore();
         // قيمة القطعة داخلها
         if(e0-s0>.4){
@@ -199,17 +202,17 @@ Chart.register({
         }
       });
       // الرقم في المنتصف
-      const hv=hov>=0&&vals[hov]>0;
-      const num=hv?vals[hov]:Math.round(st.tot);
-      const sub=hv?chart.data.labels[hov]:opt.title;
-      const pct=hv&&total?Math.round(vals[hov]/total*100)+'%':'';
+      const hv=showSeg;
+      const num=Math.round(st.tot);
+      const sub=hv?chart.data.labels[focus]:opt.title;
+      const pct=hv&&total?Math.round(vals[focus]/total*100)+'%':'';
       ctx.textAlign='center';ctx.textBaseline='middle';
       ctx.font=`900 ${Math.round(Math.min(rin*.62,R*.4))}px Tajawal,Tahoma,sans-serif`;
       ctx.fillStyle='#064f49';
       ctx.fillText(num.toLocaleString('en-US'),cx,cy-rin*(hv?.2:.1));
       ctx.font=`700 ${Math.round(Math.min(rin*.25,16))}px Tajawal,Tahoma,sans-serif`;ctx.fillStyle='#3d7a72';
       ctx.fillText(sub,cx,cy+rin*(hv?.28:.36));
-      if(pct){ctx.font=`800 ${Math.round(Math.min(rin*.22,15))}px Tajawal,Tahoma,sans-serif`;ctx.fillStyle=cols[hov];ctx.fillText(pct,cx,cy+rin*.58)}
+      if(pct){ctx.font=`800 ${Math.round(Math.min(rin*.22,15))}px Tajawal,Tahoma,sans-serif`;ctx.fillStyle=cols[focus];ctx.fillText(pct,cx,cy+rin*.58)}
       ctx.restore();
     }
     if(moving&&!st.raf){st.raf=requestAnimationFrame(()=>{st.raf=0;if(chart.ctx)chart.draw()})}
@@ -220,7 +223,7 @@ const mk=(id,cfg)=>new Chart($(id),cfg);
 const ch={
  c1:mk('c1',{type:'doughnut',data:{labels:SEV.map(s=>s.n),datasets:[{data:[],backgroundColor:gl(SEVC,'d'),...edge}]},options:{cutout:'55%',layout:{padding:6},animation:{duration:1300,easing:'easeOutCubic',animateRotate:true,animateScale:true},plugins:{proDonut:{enabled:true,title:'إجمالي النقاط',colors:SEVC},legend:lgd(SEVC),tooltip:tip}}}),
  c2:mk('c2',{type:'bar',data:{labels:[],datasets:SEV.map(s=>({label:s.n,data:[],backgroundColor:gl(s.c,'h'),...edge,borderRadius:6}))},options:{indexAxis:'y',scales:{x:{reverse:true,stacked:true,ticks:{precision:0}},y:{stacked:true,position:'right'}},plugins:{legend:{display:false},tooltip:tip}}}),
- c3:mk('c3',{type:'doughnut',data:{labels:SEC.map(s=>s.n),datasets:[{data:[],backgroundColor:gl(SECC,'d'),...edge}]},options:{cutout:'55%',layout:{padding:6},animation:{duration:1300,easing:'easeOutCubic',animateRotate:true,animateScale:true},plugins:{proDonut:{enabled:true,title:'إجمالي النقاط',colors:SECC},legend:lgd(SECC),tooltip:tip}}}),
+ c3:mk('c3',{type:'doughnut',data:{labels:SEC.map(s=>s.n),datasets:[{data:[],backgroundColor:gl(SECC,'d'),...edge}]},options:{cutout:'55%',layout:{padding:6},animation:{duration:1300,easing:'easeOutCubic',animateRotate:true,animateScale:true},plugins:{proDonut:{enabled:true,title:'إجمالي النقاط',colors:SECC,defaultIndex:0},legend:lgd(SECC),tooltip:tip}}}),
  c4:mk('c4',{type:'bar',data:{labels:D.cats,datasets:[{data:[],backgroundColor:gl(CATC,'h'),...edge,borderRadius:8}]},options:{indexAxis:'y',layout:{padding:{left:30}},scales:{x:{reverse:true,ticks:{precision:0}},y:{position:'right'}},plugins:{legend:{display:false},tooltip:tip,datalabels:{anchor:'end',align:'end'}}}}),
  c5:mk('c5',{type:'bar',data:{labels:SEC.map(s=>s.n),datasets:SEV.map(s=>({label:s.n,data:[],backgroundColor:gl(s.c,'v'),...edge,borderRadius:6}))},options:{scales:{x:{stacked:true},y:{stacked:true,ticks:{precision:0},position:'right'}},plugins:{legend:lgd(SEVC,true),tooltip:tip}}}),
  c6:mk('c6',{type:'bar',data:{labels:SEC.map(s=>s.n),datasets:[{data:[],backgroundColor:gl(SECC,'h'),...edge,borderRadius:8}]},options:{indexAxis:'y',layout:{padding:{left:40}},scales:{x:{reverse:true,max:100,ticks:{callback:v=>v+'%'}},y:{position:'right'}},plugins:{legend:{display:false},tooltip:{...tip,callbacks:{label:c=>c.parsed.x.toFixed(1)+'%'}},datalabels:{anchor:'end',align:'end',display:true,formatter:v=>v.toFixed(1)+'%'}}}})
