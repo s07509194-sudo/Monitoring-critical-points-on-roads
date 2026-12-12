@@ -135,15 +135,92 @@ const SECC=SEC.map(s=>s.c), SEVC=SEV.map(s=>s.c);
 
 /* ---------- charts ---------- */
 Chart.defaults.color='#15534d';Chart.defaults.font.family="Tajawal,Tahoma,sans-serif";Chart.defaults.font.size=14;Chart.defaults.font.weight='700';
-Chart.defaults.borderColor='rgba(255,255,255,.18)';Chart.defaults.maintainAspectRatio=false;Chart.defaults.animation.duration=900;
+Chart.defaults.borderColor='rgba(8,127,115,.16)';Chart.defaults.maintainAspectRatio=false;Chart.defaults.animation.duration=900;
 Chart.register(ChartDataLabels);
 Chart.defaults.set('plugins.datalabels',{color:'#fff',font:{weight:'800',size:15},textStrokeColor:'rgba(0,35,40,.9)',textStrokeWidth:3,display:c=>c.dataset.data[c.dataIndex]>0});
 const tip={rtl:true,textDirection:'rtl',titleFont:{size:15,weight:'800'},bodyFont:{size:15,weight:'700'},footerFont:{size:14,weight:'700'},padding:12,displayColors:true};
+
+/* ---------- الدوائر النسبية الزجاجية (Pro Donut) ----------
+   - القطعة الأكبر (أو القطعة تحت المؤشر) أسمك وأبرز، وباقي القطع أرفع وأشفّ
+   - ألوان زجاجية شفافة بتدرج شعاعي ولمعة على الحافة وظل ناعم
+   - الرقم في المنتصف يعدّ صعودًا/هبوطًا مع تغيّر البيانات، وعند المرور على قطعة يعرض قيمتها ونسبتها
+   - سُمك القطع ينتقل بنعومة (حركة زنبركية خفيفة) أثناء تغيّر البيانات أو تمرير المؤشر */
+const donutState=new WeakMap();
+const rgba=(h,a)=>{const [r,g,b]=rgb(h);return `rgba(${r},${g},${b},${a})`};
+Chart.register({
+  id:'proDonut',
+  defaults:{enabled:false,title:'الإجمالي',cut:.55,thin:.84},
+  beforeDatasetsDraw(chart,_a,opt){
+    if(!opt||!opt.enabled||chart.config.type!=='doughnut')return;
+    const meta=chart.getDatasetMeta(0),arcs=meta.data,ds=chart.data.datasets[0],cols=opt.colors,ctx=chart.ctx;
+    if(!arcs.length||!arcs[0])return;
+    let st=donutState.get(chart);if(!st){st={th:[],tot:0,t:performance.now(),raf:0,hov:-1};donutState.set(chart,st)}
+    const now=performance.now(),dt=Math.min(.05,Math.max(.001,(now-st.t)/1000));st.t=now;
+    const vals=ds.data.map((v,i)=>chart.getDataVisibility(i)?(+v||0):0),total=vals.reduce((a,b)=>a+b,0);
+    const act=chart.getActiveElements();const hov=act.length?act[0].index:-1;
+    let big=-1;vals.forEach((v,i)=>{if(v>0&&(big<0||v>vals[big]))big=i});
+    const focus=hov>=0&&vals[hov]>0?hov:big;
+    const k=1-Math.exp(-dt*7.5);let moving=false;
+    vals.forEach((_,i)=>{const t=i===focus?1:0;if(st.th[i]==null)st.th[i]=0;st.th[i]+=(t-st.th[i])*k;if(Math.abs(t-st.th[i])>.004)moving=true});
+    st.tot+=(total-st.tot)*(1-Math.exp(-dt*6));if(Math.abs(total-st.tot)>.4)moving=true;else st.tot=total;
+    const a0=arcs[0],cx=a0.x,cy=a0.y,R=a0.outerRadius,rin=R*opt.cut;
+    if(R>4){
+      ctx.save();
+      // مسار خفيف خلف الدائرة (حلقة زجاجية)
+      ctx.beginPath();ctx.moveTo(cx+R+2,cy);ctx.arc(cx,cy,R+2,0,Math.PI*2);ctx.moveTo(cx+rin-2,cy);ctx.arc(cx,cy,rin-2,0,Math.PI*2,true);
+      ctx.fillStyle='rgba(8,127,115,.07)';ctx.fill('evenodd');ctx.lineWidth=1;ctx.strokeStyle='rgba(8,127,115,.16)';ctx.stroke();
+      // قرص زجاجي في المنتصف
+      const cg=ctx.createRadialGradient(cx,cy-rin*.4,rin*.1,cx,cy,rin);
+      cg.addColorStop(0,'rgba(255,255,255,.95)');cg.addColorStop(1,'rgba(214,244,235,.7)');
+      ctx.beginPath();ctx.arc(cx,cy,rin-4,0,Math.PI*2);ctx.fillStyle=cg;ctx.shadowColor='rgba(0,65,56,.18)';ctx.shadowBlur=10;ctx.shadowOffsetY=3;ctx.fill();
+      ctx.shadowColor='transparent';ctx.lineWidth=1.2;ctx.strokeStyle='rgba(255,255,255,.95)';ctx.stroke();
+      // القطع: الأرفع أولًا ثم الأسمك فوقها
+      const order=arcs.map((_,i)=>i).sort((x,y)=>st.th[x]-st.th[y]);
+      order.forEach(i=>{
+        const a=arcs[i];if(!vals[i]||a.endAngle-a.startAngle<1e-3)return;
+        const th=st.th[i],ro=R*(opt.thin+(1-opt.thin)*th),gap=(a.endAngle-a.startAngle)>.06?.012:0;
+        const s0=a.startAngle+gap,e0=a.endAngle-gap,c=cols[i]||cols[0];
+        ctx.save();
+        ctx.beginPath();ctx.arc(cx,cy,ro,s0,e0);ctx.arc(cx,cy,rin,e0,s0,true);ctx.closePath();
+        const g2=ctx.createRadialGradient(cx,cy,rin,cx,cy,ro),al=.5+.34*th;
+        const [lr,lg,lb]=rgb(c).map(v=>Math.round(v+(255-v)*.45));
+        g2.addColorStop(0,`rgba(${lr},${lg},${lb},${al-.12})`);g2.addColorStop(.55,rgba(c,al));g2.addColorStop(1,rgba(c,Math.min(1,al+.1)));
+        ctx.shadowColor=rgba(c,.38+.2*th);ctx.shadowBlur=8+14*th;ctx.shadowOffsetY=4;
+        ctx.fillStyle=g2;ctx.fill();
+        ctx.shadowColor='transparent';ctx.lineJoin='round';ctx.lineWidth=2;ctx.strokeStyle='rgba(255,255,255,.88)';ctx.stroke();
+        // لمعة زجاجية على الحافة الخارجية
+        if(e0-s0>.12){ctx.beginPath();ctx.arc(cx,cy,ro-3.5,s0+.05,e0-.05);ctx.lineWidth=2.5;ctx.lineCap='round';ctx.strokeStyle=`rgba(255,255,255,${.35+.3*th})`;ctx.stroke()}
+        ctx.restore();
+        // قيمة القطعة داخلها
+        if(e0-s0>.4){
+          const m=(s0+e0)/2,rm=(rin+ro)/2;ctx.font=`800 ${Math.round(13+3*th)}px Tajawal,Tahoma,sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';
+          ctx.lineWidth=3;ctx.strokeStyle='rgba(0,35,40,.75)';ctx.fillStyle='#fff';
+          const tx=cx+Math.cos(m)*rm,ty=cy+Math.sin(m)*rm;ctx.strokeText(vals[i],tx,ty);ctx.fillText(vals[i],tx,ty);
+        }
+      });
+      // الرقم في المنتصف
+      const hv=hov>=0&&vals[hov]>0;
+      const num=hv?vals[hov]:Math.round(st.tot);
+      const sub=hv?chart.data.labels[hov]:opt.title;
+      const pct=hv&&total?Math.round(vals[hov]/total*100)+'%':'';
+      ctx.textAlign='center';ctx.textBaseline='middle';
+      ctx.font=`900 ${Math.round(Math.min(rin*.62,R*.4))}px Tajawal,Tahoma,sans-serif`;
+      ctx.fillStyle='#064f49';
+      ctx.fillText(num.toLocaleString('en-US'),cx,cy-rin*(hv?.2:.1));
+      ctx.font=`700 ${Math.round(Math.min(rin*.25,16))}px Tajawal,Tahoma,sans-serif`;ctx.fillStyle='#3d7a72';
+      ctx.fillText(sub,cx,cy+rin*(hv?.28:.36));
+      if(pct){ctx.font=`800 ${Math.round(Math.min(rin*.22,15))}px Tajawal,Tahoma,sans-serif`;ctx.fillStyle=cols[hov];ctx.fillText(pct,cx,cy+rin*.58)}
+      ctx.restore();
+    }
+    if(moving&&!st.raf){st.raf=requestAnimationFrame(()=>{st.raf=0;if(chart.ctx)chart.draw()})}
+    return false;
+  }
+});
 const mk=(id,cfg)=>new Chart($(id),cfg);
 const ch={
- c1:mk('c1',{type:'doughnut',data:{labels:SEV.map(s=>s.n),datasets:[{data:[],backgroundColor:gl(SEVC,'d'),...edge}]},options:{cutout:'70%',plugins:{legend:lgd(SEVC),tooltip:tip}}}),
+ c1:mk('c1',{type:'doughnut',data:{labels:SEV.map(s=>s.n),datasets:[{data:[],backgroundColor:gl(SEVC,'d'),...edge}]},options:{cutout:'55%',layout:{padding:6},animation:{duration:1300,easing:'easeOutCubic',animateRotate:true,animateScale:true},plugins:{proDonut:{enabled:true,title:'إجمالي النقاط',colors:SEVC},legend:lgd(SEVC),tooltip:tip}}}),
  c2:mk('c2',{type:'bar',data:{labels:[],datasets:SEV.map(s=>({label:s.n,data:[],backgroundColor:gl(s.c,'h'),...edge,borderRadius:6}))},options:{indexAxis:'y',scales:{x:{reverse:true,stacked:true,ticks:{precision:0}},y:{stacked:true,position:'right'}},plugins:{legend:{display:false},tooltip:tip}}}),
- c3:mk('c3',{type:'doughnut',data:{labels:SEC.map(s=>s.n),datasets:[{data:[],backgroundColor:gl(SECC,'d'),...edge}]},options:{cutout:'70%',plugins:{legend:lgd(SECC),tooltip:tip}}}),
+ c3:mk('c3',{type:'doughnut',data:{labels:SEC.map(s=>s.n),datasets:[{data:[],backgroundColor:gl(SECC,'d'),...edge}]},options:{cutout:'55%',layout:{padding:6},animation:{duration:1300,easing:'easeOutCubic',animateRotate:true,animateScale:true},plugins:{proDonut:{enabled:true,title:'إجمالي النقاط',colors:SECC},legend:lgd(SECC),tooltip:tip}}}),
  c4:mk('c4',{type:'bar',data:{labels:D.cats,datasets:[{data:[],backgroundColor:gl(CATC,'h'),...edge,borderRadius:8}]},options:{indexAxis:'y',layout:{padding:{left:30}},scales:{x:{reverse:true,ticks:{precision:0}},y:{position:'right'}},plugins:{legend:{display:false},tooltip:tip,datalabels:{anchor:'end',align:'end'}}}}),
  c5:mk('c5',{type:'bar',data:{labels:SEC.map(s=>s.n),datasets:SEV.map(s=>({label:s.n,data:[],backgroundColor:gl(s.c,'v'),...edge,borderRadius:6}))},options:{scales:{x:{stacked:true},y:{stacked:true,ticks:{precision:0},position:'right'}},plugins:{legend:lgd(SEVC,true),tooltip:tip}}}),
  c6:mk('c6',{type:'bar',data:{labels:SEC.map(s=>s.n),datasets:[{data:[],backgroundColor:gl(SECC,'h'),...edge,borderRadius:8}]},options:{indexAxis:'y',layout:{padding:{left:40}},scales:{x:{reverse:true,max:100,ticks:{callback:v=>v+'%'}},y:{position:'right'}},plugins:{legend:{display:false},tooltip:{...tip,callbacks:{label:c=>c.parsed.x.toFixed(1)+'%'}},datalabels:{anchor:'end',align:'end',display:true,formatter:v=>v.toFixed(1)+'%'}}}})
@@ -197,7 +274,7 @@ function renderRoadCard(){
   const selected=[...selSec];
   const km=selected.length===SEC.length?roadKmTotal:selected.reduce((t,i)=>t+roadKmBySec[i],0);
   const roadCount=P.filter(p=>baseVis(p)&&nearAxialRoad(p)).length;
-  $('roadCard').innerHTML=`<div class="road-title"><span class="road-icon" aria-hidden="true"><i></i></span><div><h3>الطرق المحورية</h3><small class="road-subtitle">${roadMode?'مفعّل · نقاط ضمن 70 م':'اضغط لإظهار نقاط الطرق المحورية'}</small></div></div><div class="road-points"><span class="points-icon" aria-hidden="true"><i></i></span><span class="road-count-label">إجمالي نقاط الطرق المحورية</span><b class="road-count-value">${roadCount}</b></div><div class="road-total"><span>إجمالي أطوال الطرق (المحورية)</span><strong>${km.toFixed(2)} <small>كم</small></strong></div>`;
+  $('roadCard').innerHTML=`<div class="road-title"><span class="road-icon" aria-hidden="true"><i></i></span><div><h3>الطرق المحورية</h3><small class="road-subtitle">${roadMode?'مفعّل · نقاط ضمن 70 م':'اضغط لإظهار نقاط الطرق المحورية'}</small></div></div><div class="road-points"><span class="points-icon" aria-hidden="true"><i></i></span><span class="road-count-label">إجمالي نقاط الطرق المحورية</span><b class="road-count-value">${roadCount}</b></div><div class="road-total"><span>إجمالي أطوال الطرق (المحورية)</span><strong>${km.toFixed(2)} <small>كم</small></strong></div><div class="road-actions"><button id="all" type="button">إظهار الكل</button><button id="none" type="button">إخفاء الكل</button></div>`;
   $('roadCard').classList.toggle('active',roadMode);
   $('roadCard').onclick=()=>{if(roadMode){roadMode=false;resetDashboard();return}roadMode=true;insightFilter=null;update(true);setInsight('نقاط الطرق المحورية ضمن نطاق 70 مترًا',P.filter(vis));};
 }
@@ -240,8 +317,7 @@ function renderControls(){
   // كارت مستوى الخطورة: كل مستوى له قائمة منسدلة بالقطاعات
   $('sev').innerHTML='<h3>مستوى الخطورة</h3>'+SEV.map((s,v)=>{
     const cs=SEC.map((_,i)=>P.filter(p=>p.s==i&&p.v==v).length), n=cs.reduce((t,c,i)=>t+(selSec.has(i)&&selMat[v].has(i)?c:0),0), k='v'+v;
-    return `<div class="lvl"><div class="chip ${selSev.has(v)?'':'off'}" data-v="${v}" style="--k:${s.c}"><em></em><span>${s.n}</span><b>${n}</b><button class="car ${openDD.has(k)?'op':''}" data-dd="${k}" title="القطاعات">▾</button></div>${openDD.has(k)?`<div class="dd ${fresh==k?'anim':''}">${optRows('v',v,cs,selMat[v])}</div>`:''}</div>`}).join('')+
-   '<div style="display:flex;gap:6px;margin-top:2px"><button id="all">إظهار الكل</button><button id="none">إخفاء الكل</button></div>';
+    return `<div class="lvl"><div class="chip ${selSev.has(v)?'':'off'}" data-v="${v}" style="--k:${s.c}"><em></em><span>${s.n}</span><b>${n}</b><button class="car ${openDD.has(k)?'op':''}" data-dd="${k}" title="القطاعات">▾</button></div>${openDD.has(k)?`<div class="dd ${fresh==k?'anim':''}">${optRows('v',v,cs,selMat[v])}</div>`:''}</div>`}).join('');
 
   // كارت مواقع تجمع المعدات: قائمة القطاعات + المقاول المسؤول + أقرب مساندة وقت الذروة
   const ne=ce.reduce((t,c,i)=>t+(selSec.has(i)&&selEq.has(i)?c:0),0);
@@ -262,8 +338,8 @@ function renderControls(){
   document.querySelectorAll('.car,.pbtn').forEach(b=>b.onclick=ev=>{ev.stopPropagation();const k=b.dataset.dd,was=openDD.has(k);openDD.clear();if(!was){openDD.add(k);fresh=k}still=true;renderControls();still=false;fresh=null});
   document.querySelectorAll('.opt').forEach(o=>o.onclick=()=>{const i=+o.dataset.i;
     if(o.dataset.k=='v'){const v=+o.dataset.v;pick(selMat[v],i);selSev.add(v)}else{pick(selEq,i);showProp=true}update(true);flash(i)});
-  $('all').onclick=()=>{SEC.forEach((_,i)=>{selSec.add(i);selEq.add(i);selMat.forEach(m=>m.add(i))});[0,1,2].forEach(v=>selSev.add(v));showProp=true;update(true)};
-  $('none').onclick=()=>{selSec.clear();update(false)};
+  $('all').onclick=ev=>{ev.stopPropagation();SEC.forEach((_,i)=>{selSec.add(i);selEq.add(i);selMat.forEach(m=>m.add(i))});[0,1,2].forEach(v=>selSev.add(v));showProp=true;update(true)};
+  $('none').onclick=ev=>{ev.stopPropagation();selSec.clear();update(false)};
   document.querySelectorAll('.tot').forEach(e=>countTo(e,'t'+e.dataset.i,+e.dataset.n,'',still));
 }
 

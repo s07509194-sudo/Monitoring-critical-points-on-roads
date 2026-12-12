@@ -1,0 +1,18 @@
+/* كروت المؤشرات أسفل الخريطة: نفس تصميم ووضع شريط مستوى الخطورة (حاوية + أزرار كبسولة: نقطة ملونة، العنوان، والرقم في الطرف) لكن بدرجة فاتحة جدًا من نفس الأخضر */
+main .kpi-band{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 12px;border:1px solid rgba(8,127,115,.4);border-radius:20px;
+  background:linear-gradient(145deg,#f6fffc,#e0f6ee)!important;box-shadow:0 8px 22px rgba(0,65,56,.16),inset 0 1px rgba(255,255,255,.9)}
+main .kpi-band .kpi{flex:1 1 150px;min-width:0;position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;gap:8px;
+  padding:8px 14px;border:1px solid rgba(8,127,115,.4)!important;border-top-width:1px;border-radius:999px;text-align:start;
+  background:linear-gradient(145deg,rgba(255,255,255,.92),rgba(207,240,229,.75))!important;
+  box-shadow:inset 0 1px rgba(255,255,255,.9)!important;backdrop-filter:none;transition:.25s}
+main .kpi-band .kpi:hover{transform:translateY(-2px);box-shadow:0 0 16px color-mix(in srgb,var(--c) 40%,transparent),inset 0 1px rgba(255,255,255,.9)!important}
+/* لمعة متحركة مثل أزرار المستويات لكن هادئة */
+main .kpi-band .kpi:before{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 20%,rgba(255,255,255,.7) 48%,transparent 72%);transform:translateX(-120%);animation:sheen 3.5s infinite;pointer-events:none}
+main .kpi-band .kpi:after{display:none}
+/* الأيقونة تتحول لنقطة ملونة مثل نقطة مستوى الخطورة */
+main .kpi-band .kpi-ic{flex:0 0 12px;width:12px;height:12px;border-radius:50%;padding:0;font-size:0;line-height:0;color:transparent;border:0!important;
+  background:var(--c)!important;box-shadow:0 0 0 3px rgba(255,255,255,.75),0 0 10px var(--c)!important;position:relative}
+/* العنوان ثم الرقم في الطرف، من غير تغيير عناصر الصفحة */
+main .kpi-band .kpi>div{display:contents}
+main .kpi-band .kpi span{order:1;margin:0;font-size:14px;font-weight:800;line-height:1.25;color:#064f49!important;white-space:normal;overflow:visible;text-overflow:clip;position:relative}
+main .kpi-band .kpi b{order:2;margin-inline-start:auto;font-size:22px;font-weight:900;line-height:1;letter-spacing:0;color:#064f49!important;position:relative}

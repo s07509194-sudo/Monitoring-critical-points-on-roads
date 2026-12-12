@@ -1,0 +1,6 @@
+/* خلفيات الرسوم البيانية: نفس الأخضر الفاتح جدًا المستخدم في شريط المؤشرات أسفل الخريطة */
+main .right .panel,main .left .panel,main .bottom .panel{
+  background:linear-gradient(145deg,#f6fffc,#e0f6ee)!important;
+  border:1px solid rgba(8,127,115,.4)!important;
+  box-shadow:0 8px 22px rgba(0,65,56,.16),inset 0 1px rgba(255,255,255,.9)!important}
+main .right .panel h3,main .left .panel h3,main .bottom .panel h3{color:#064f49}

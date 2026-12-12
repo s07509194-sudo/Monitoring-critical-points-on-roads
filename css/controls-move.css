@@ -1,0 +1,8 @@
+/* كارت مستوى الخطورة: الخيارات الثلاثة تتمدد لتملأ كامل مساحة الكارت بعد نقل أزرار الإظهار/الإخفاء */
+.sev .lvl{flex:1 1 auto;display:flex;flex-direction:column}
+.sev .lvl>.chip{flex:1 1 auto;min-height:44px}
+/* أزرار إظهار الكل / إخفاء الكل في آخر كارت الطرق المحورية */
+.road-card .road-actions{display:flex;gap:8px;width:100%;margin-top:auto;padding-top:6px}
+.road-card .road-actions button{flex:1 1 0;padding:7px 10px;border-radius:12px;border:1px solid rgba(255,255,255,.6);background:linear-gradient(145deg,rgba(255,255,255,.34),rgba(255,255,255,.12));color:#fff;font:800 14px Tajawal,Tahoma,sans-serif;text-shadow:0 1px 2px rgba(0,55,46,.45);cursor:pointer;transition:.15s}
+.road-card .road-actions button:hover{background:linear-gradient(145deg,rgba(255,255,255,.5),rgba(255,255,255,.2))}
+.road-card .road-actions button:active{transform:scale(.96)}
