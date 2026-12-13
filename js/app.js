@@ -219,13 +219,24 @@ Chart.register({
     return false;
   }
 });
+Chart.register({id:'barFocus',
+  beforeDatasetDraw(chart,args){if(chart.canvas.id!=='c5')return;const a=chart.getActiveElements();if(a.length&&args.index!==a[0].datasetIndex)chart.ctx.globalAlpha=.38},
+  afterDatasetDraw(chart){if(chart.canvas.id==='c5')chart.ctx.globalAlpha=1}});
 const mk=(id,cfg)=>new Chart($(id),cfg);
 const ch={
  c1:mk('c1',{type:'doughnut',data:{labels:SEV.map(s=>s.n),datasets:[{data:[],backgroundColor:gl(SEVC,'d'),...edge}]},options:{cutout:'55%',layout:{padding:6},animation:{duration:1300,easing:'easeOutCubic',animateRotate:true,animateScale:true},plugins:{proDonut:{enabled:true,title:'إجمالي النقاط',colors:SEVC},legend:lgd(SEVC),tooltip:tip}}}),
  c2:mk('c2',{type:'bar',data:{labels:[],datasets:SEV.map(s=>({label:s.n,data:[],backgroundColor:gl(s.c,'h'),...edge,borderRadius:6}))},options:{indexAxis:'y',scales:{x:{reverse:true,stacked:true,ticks:{precision:0}},y:{stacked:true,position:'right'}},plugins:{legend:{display:false},tooltip:tip}}}),
  c3:mk('c3',{type:'doughnut',data:{labels:SEC.map(s=>s.n),datasets:[{data:[],backgroundColor:gl(SECC,'d'),...edge}]},options:{cutout:'55%',layout:{padding:6},animation:{duration:1300,easing:'easeOutCubic',animateRotate:true,animateScale:true},plugins:{proDonut:{enabled:true,title:'إجمالي النقاط',colors:SECC,defaultIndex:0},legend:lgd(SECC),tooltip:tip}}}),
  c4:mk('c4',{type:'bar',data:{labels:D.cats,datasets:[{data:[],backgroundColor:gl(CATC,'h'),...edge,borderRadius:8}]},options:{indexAxis:'y',layout:{padding:{left:30}},scales:{x:{reverse:true,ticks:{precision:0}},y:{position:'right'}},plugins:{legend:{display:false},tooltip:tip,datalabels:{anchor:'end',align:'end'}}}}),
- c5:mk('c5',{type:'bar',data:{labels:SEC.map(s=>s.n),datasets:SEV.map(s=>({label:s.n,data:[],backgroundColor:gl(s.c,'v'),...edge,borderRadius:6}))},options:{scales:{x:{stacked:true},y:{stacked:true,ticks:{precision:0},position:'right'}},plugins:{legend:lgd(SEVC,true),tooltip:tip}}}),
+ c5:mk('c5',{type:'bar',data:{labels:SEC.map(s=>s.n),datasets:SEV.map(s=>({label:s.n,data:[],backgroundColor:gl(s.c,'v'),...edge,borderWidth:1.5,hoverBorderWidth:3,hoverBorderColor:'#fff',borderRadius:{topLeft:10,topRight:10,bottomLeft:3,bottomRight:3},borderSkipped:false}))},
+    options:{barPercentage:.9,categoryPercentage:.78,interaction:{mode:'nearest',intersect:true},
+      animation:{duration:1000,easing:'easeOutBack',delay:c=>c.type==='data'&&c.mode==='default'?c.dataIndex*120+c.datasetIndex*70:0},
+      onHover:(e,els)=>{if(e.native&&e.native.target)e.native.target.style.cursor=els.length?'pointer':'default'},
+      scales:{x:{grid:{display:false}},y:{beginAtZero:true,grace:'14%',ticks:{precision:0},position:'right'}},
+      plugins:{legend:lgd(SEVC,true),
+        datalabels:{anchor:'end',align:'end',offset:2,color:'#064f49',textStrokeWidth:0,font:{weight:'900',size:15}},
+        tooltip:{...tip,callbacks:{label:c=>` ${c.dataset.label}: ${c.parsed.y} نقطة`,
+          footer:its=>{const c=its[0],ch=c.chart;let t=0;ch.data.datasets.forEach((d,k)=>{if(ch.isDatasetVisible(k))t+=d.data[c.dataIndex]||0});return t?`${(c.parsed.y/t*100).toFixed(1)}% من نقاط ${c.label} (الإجمالي ${t})`:''}}}}}}),
  c6:mk('c6',{type:'bar',data:{labels:SEC.map(s=>s.n),datasets:[{data:[],backgroundColor:gl(SECC,'h'),...edge,borderRadius:8}]},options:{indexAxis:'y',layout:{padding:{left:40}},scales:{x:{reverse:true,max:100,ticks:{callback:v=>v+'%'}},y:{position:'right'}},plugins:{legend:{display:false},tooltip:{...tip,callbacks:{label:c=>c.parsed.x.toFixed(1)+'%'}},datalabels:{anchor:'end',align:'end',display:true,formatter:v=>v.toFixed(1)+'%'}}}})
 	};
 Object.values(ch).forEach(c=>{if(c.options.scales)Object.values(c.options.scales).forEach(s=>{s.grid={...(s.grid||{}),display:true,color:'rgba(21,83,77,.24)',lineWidth:1};s.border={...(s.border||{}),color:'rgba(21,83,77,.34)'}})});
