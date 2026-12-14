@@ -1,0 +1,8 @@
+/* كارت الأنفاق: خط أكبر */
+.tunnel-card.tunnel-card .road-title h3{font-size:19px}
+.tunnel-card.tunnel-card .road-subtitle{font-size:13px}
+.tunnel-card.tunnel-card .road-count-label{font-size:17px}
+.tunnel-card.tunnel-card .road-count-value{font-size:34px}
+.tunnel-card.tunnel-card .road-total>span{font-size:15px}
+.tunnel-card.tunnel-card .road-total>strong{font-size:29px}
+.tunnel-card.tunnel-card .road-total>strong small{font-size:14px}

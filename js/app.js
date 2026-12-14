@@ -138,6 +138,8 @@ function pickSev(v){
 const lgd=(cols,byDataset,sevMode)=>({position:'bottom',rtl:true,textDirection:'rtl',...(sevMode?{onClick:(_e,it)=>pickSev(byDataset?it.datasetIndex:it.index)}:{}),labels:{color:'#15534d',boxWidth:14,boxHeight:14,font:{size:14,weight:'800'},generateLabels:ch=>(byDataset?ch.data.datasets:ch.data.labels).map((x,i)=>({text:byDataset?x.label:x,fontColor:'#15534d',fillStyle:cols[i],strokeStyle:'#15534d',lineWidth:1.5,hidden:sevMode?!selSev.has(i):byDataset?!ch.isDatasetVisible(i):!ch.getDataVisibility(i),index:i,datasetIndex:i}))}});
 const CATC=['#ff6ad5','#22d3ee','#ffc400','#5b8cff','#ff8a3d','#2ee59d'];
 const SECC=SEC.map(s=>s.c), SEVC=SEV.map(s=>s.c);
+// ألوان متباينة خاصة برسم نصيب القطاعات، مستوحاة من رسم أنواع المشكلات
+const SECTOR_SHAREC=['#22d3ee','#ff6ad5','#5b8cff','#c44ad9'];
 
 /* ---------- charts ---------- */
 Chart.defaults.color='#15534d';Chart.defaults.font.family="Tajawal,Tahoma,sans-serif";Chart.defaults.font.size=14;Chart.defaults.font.weight='700';
@@ -244,12 +246,13 @@ Chart.register({id:'zoomFix',beforeEvent(chart,args){
   const r=chart.canvas.getBoundingClientRect();if(!r.width||!r.height)return;
   e.x=(pt.clientX-r.left)*chart.width/r.width;e.y=(pt.clientY-r.top)*chart.height/r.height;
 }});
+const smallBar=c=>c.dataset.data[c.dataIndex]<((c.chart.scales.x&&c.chart.scales.x.max)||1)*.14;
 const mk=(id,cfg)=>new Chart($(id),cfg);
 const ch={
  c1:mk('c1',{type:'doughnut',data:{labels:SEV.map(s=>s.n),datasets:[{data:[],backgroundColor:gl(SEVC,'d'),...edge}]},options:{cutout:'55%',layout:{padding:6},animation:{duration:1300,easing:'easeOutCubic',animateRotate:true,animateScale:true},plugins:{proDonut:{enabled:true,title:'نسبة المستوى',colors:SEVC,defaultIndex:0},legend:lgd(SEVC,false,true),tooltip:tip}}}),
  c2:mk('c2',{type:'bar',data:{labels:[],datasets:SEV.map(s=>({label:s.n,data:[],backgroundColor:gl(s.c,'h'),...edge,borderRadius:6}))},options:{indexAxis:'y',scales:{x:{reverse:true,stacked:true,ticks:{precision:0}},y:{stacked:true,position:'right'}},plugins:{legend:{display:false},tooltip:tip}}}),
- c3:mk('c3',{type:'doughnut',data:{labels:SEC.map(s=>s.n),datasets:[{data:[],backgroundColor:gl(SECC,'d'),...edge}]},options:{cutout:'55%',layout:{padding:6},animation:{duration:1300,easing:'easeOutCubic',animateRotate:true,animateScale:true},plugins:{proDonut:{enabled:true,title:'إجمالي النقاط الحرجة',colors:SECC,centerMode:'selected'},legend:lgd(SECC),tooltip:tip}}}),
- c4:mk('c4',{type:'bar',data:{labels:D.cats,datasets:[{data:[],backgroundColor:gl(CATC,'h'),...edge,borderRadius:8}]},options:{indexAxis:'y',layout:{padding:{left:30}},scales:{x:{reverse:true,ticks:{precision:0}},y:{position:'right'}},plugins:{legend:{display:false},tooltip:tip,datalabels:{anchor:'end',align:'end'}}}}),
+ c3:mk('c3',{type:'doughnut',data:{labels:SEC.map(s=>s.n),datasets:[{data:[],backgroundColor:gl(SECTOR_SHAREC,'d'),...edge}]},options:{cutout:'55%',layout:{padding:6},animation:{duration:1300,easing:'easeOutCubic',animateRotate:true,animateScale:true},plugins:{proDonut:{enabled:true,title:'إجمالي النقاط الحرجة',colors:SECTOR_SHAREC,centerMode:'selected'},legend:lgd(SECTOR_SHAREC),tooltip:tip}}}),
+ c4:mk('c4',{type:'bar',data:{labels:D.cats,datasets:[{data:[],backgroundColor:gl(CATC,'h'),...edge,borderRadius:8}]},options:{indexAxis:'y',layout:{padding:{left:30}},scales:{x:{reverse:true,ticks:{precision:0}},y:{position:'right'}},plugins:{legend:{display:false},tooltip:tip,datalabels:{anchor:'end',align:c=>smallBar(c)?'end':'start',offset:8,color:c=>smallBar(c)?'#064f49':'#fff',textStrokeWidth:c=>smallBar(c)?0:3,clamp:true}}}}),
  c5:mk('c5',{type:'bar',data:{labels:SEC.map(s=>s.n),datasets:SEV.map(s=>({label:s.n,data:[],backgroundColor:gl(s.c,'v'),...edge,borderWidth:c=>c.chart._focusDs===c.datasetIndex?3:1.5,hoverBorderWidth:3,hoverBorderColor:'#fff',borderRadius:{topLeft:10,topRight:10,bottomLeft:3,bottomRight:3},borderSkipped:false}))},
     options:{barPercentage:.9,categoryPercentage:.78,interaction:{mode:'nearest',intersect:true},
       animation:{duration:1000,easing:'easeOutBack',delay:c=>c.type==='data'&&c.mode==='default'?c.dataIndex*120+c.datasetIndex*70:0},
@@ -259,7 +262,7 @@ const ch={
         datalabels:{anchor:'end',align:'end',offset:2,color:'#064f49',textStrokeWidth:0,font:{weight:'900',size:15},opacity:c=>(c.chart._bf&&c.chart._bf.fa[c.datasetIndex])??1},
         tooltip:{...tip,callbacks:{label:c=>` ${c.dataset.label}: ${c.parsed.y} نقطة`,
           footer:its=>{const c=its[0],ch=c.chart;let t=0;ch.data.datasets.forEach((d,k)=>{if(ch.isDatasetVisible(k))t+=d.data[c.dataIndex]||0});return t?`${(c.parsed.y/t*100).toFixed(1)}% من نقاط ${c.label} (الإجمالي ${t})`:''}}}}}}),
- c6:mk('c6',{type:'bar',data:{labels:SEC.map(s=>s.n),datasets:[{data:[],backgroundColor:gl(SECC,'h'),...edge,borderRadius:8}]},options:{indexAxis:'y',layout:{padding:{left:40}},scales:{x:{reverse:true,max:100,ticks:{callback:v=>v+'%'}},y:{position:'right'}},plugins:{legend:{display:false},tooltip:{...tip,callbacks:{label:c=>c.parsed.x.toFixed(1)+'%'}},datalabels:{anchor:'end',align:'end',display:true,formatter:v=>v.toFixed(1)+'%'}}}})
+ c6:mk('c6',{type:'bar',data:{labels:SEC.map(s=>s.n),datasets:[{data:[],backgroundColor:gl(SECC,'h'),...edge,borderRadius:8}]},options:{indexAxis:'y',layout:{padding:{left:40}},scales:{x:{reverse:true,max:100,ticks:{callback:v=>v+'%'}},y:{position:'right'}},plugins:{legend:{display:false},tooltip:{...tip,callbacks:{label:c=>c.parsed.x.toFixed(1)+'%'}},datalabels:{anchor:'center',align:'center',display:true,formatter:v=>v.toFixed(1)+'%'}}}})
 	};
 Object.values(ch).forEach(c=>{if(c.options.scales)Object.values(c.options.scales).forEach(s=>{s.grid={...(s.grid||{}),display:true,color:'rgba(21,83,77,.24)',lineWidth:1};s.border={...(s.border||{}),color:'rgba(21,83,77,.34)'}})});
 
@@ -363,7 +366,7 @@ function renderControls(){
     return `<div class="sec ${selSec.has(i)?'':'off'} ${still?'still':''}" data-i="${i}" style="--c:${s.c}">
       <div class="nm"><div class="sec-top"><b class="sec-word">نطاق</b><span class="sec-state">${selSec.has(i)?'ظاهر':'مخفي'}</span></div><span class="sec-name">${s.n}</span></div>
       <div class="tot" data-i="${i}" data-n="${tot}">${tot}</div>
-      <div class="bars">${a.map((n,v)=>`<div class="bar ${on(v)?'':'off'}" style="--k:${SEV[v].c}">${n}<i style="height:${Math.max(n/maxBase*30,2)}px"></i></div>`).join('')}<div class="bar ${pOn?'':'off'}" title="${PROP.n}" style="--k:${PROP.c}">${ce[i]}<i style="height:${Math.max(ce[i]/maxBase*30,2)}px"></i></div></div></div>`}).join('');
+      <div class="bars">${a.map((n,v)=>`<div class="bar ${on(v)?'':'off'}" style="--k:${SEV[v].c}">${n}<i style="height:${Math.max(n/maxBase*30,2)}px"></i></div>`).join('')}</div></div>`}).join('');
   document.querySelectorAll('.sec').forEach(e=>e.onclick=()=>{const i=+e.dataset.i;disableRainTrapsForSector();toggleSector(i);insightFilter=null;update(true);setInsight(`تفاصيل النطاقات المحددة`,P.filter(p=>selSec.has(p.s)&&selSev.has(p.v)&&selCat.has(p.c)));if(selSec.has(i))flash(i)});
 
   // كارت مستوى الخطورة: كل مستوى له قائمة منسدلة بالقطاعات
