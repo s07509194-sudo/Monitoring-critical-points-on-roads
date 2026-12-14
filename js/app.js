@@ -129,7 +129,13 @@ const gl=(cols,dir)=>ctx=>{
 const edge={borderColor:'rgba(255,255,255,.85)',borderWidth:2};
 Chart.register({id:'glow',beforeDatasetDraw(c){c.ctx.save();c.ctx.shadowColor='rgba(15,0,35,.55)';c.ctx.shadowBlur=14;c.ctx.shadowOffsetY=5},afterDatasetDraw(c){c.ctx.restore()}});
 // وسيلة الإيضاح بألوان صافية (بدل التدرج)
-const lgd=(cols,byDataset)=>({position:'bottom',rtl:true,textDirection:'rtl',labels:{color:'#15534d',boxWidth:14,boxHeight:14,font:{size:14,weight:'800'},generateLabels:ch=>(byDataset?ch.data.datasets:ch.data.labels).map((x,i)=>({text:byDataset?x.label:x,fontColor:'#15534d',fillStyle:cols[i],strokeStyle:'#15534d',lineWidth:1.5,hidden:byDataset?!ch.isDatasetVisible(i):!ch.getDataVisibility(i),index:i,datasetIndex:i}))}});
+// اختيار مستوى خطورة بشكل حصري: الضغط على مستوى يُظهره وحده ويُغلق الباقي، والضغط عليه مرة ثانية وهو المنفرد يعيد إظهار الكل
+function pickSev(v){
+  if(selSev.size===1&&selSev.has(v))SEV.forEach((_,i)=>selSev.add(i));
+  else{selSev.clear();selSev.add(v)}
+  update(true);
+}
+const lgd=(cols,byDataset,sevMode)=>({position:'bottom',rtl:true,textDirection:'rtl',...(sevMode?{onClick:(_e,it)=>pickSev(byDataset?it.datasetIndex:it.index)}:{}),labels:{color:'#15534d',boxWidth:14,boxHeight:14,font:{size:14,weight:'800'},generateLabels:ch=>(byDataset?ch.data.datasets:ch.data.labels).map((x,i)=>({text:byDataset?x.label:x,fontColor:'#15534d',fillStyle:cols[i],strokeStyle:'#15534d',lineWidth:1.5,hidden:sevMode?!selSev.has(i):byDataset?!ch.isDatasetVisible(i):!ch.getDataVisibility(i),index:i,datasetIndex:i}))}});
 const CATC=['#ff6ad5','#22d3ee','#ffc400','#5b8cff','#ff8a3d','#2ee59d'];
 const SECC=SEC.map(s=>s.c), SEVC=SEV.map(s=>s.c);
 
@@ -224,7 +230,7 @@ Chart.register({id:'barFocus',
   afterDatasetDraw(chart){if(chart.canvas.id==='c5')chart.ctx.globalAlpha=1}});
 const mk=(id,cfg)=>new Chart($(id),cfg);
 const ch={
- c1:mk('c1',{type:'doughnut',data:{labels:SEV.map(s=>s.n),datasets:[{data:[],backgroundColor:gl(SEVC,'d'),...edge}]},options:{cutout:'55%',layout:{padding:6},animation:{duration:1300,easing:'easeOutCubic',animateRotate:true,animateScale:true},plugins:{proDonut:{enabled:true,title:'إجمالي النقاط',colors:SEVC},legend:lgd(SEVC),tooltip:tip}}}),
+ c1:mk('c1',{type:'doughnut',data:{labels:SEV.map(s=>s.n),datasets:[{data:[],backgroundColor:gl(SEVC,'d'),...edge}]},options:{cutout:'55%',layout:{padding:6},animation:{duration:1300,easing:'easeOutCubic',animateRotate:true,animateScale:true},plugins:{proDonut:{enabled:true,title:'إجمالي النقاط',colors:SEVC},legend:lgd(SEVC,false,true),tooltip:tip}}}),
  c2:mk('c2',{type:'bar',data:{labels:[],datasets:SEV.map(s=>({label:s.n,data:[],backgroundColor:gl(s.c,'h'),...edge,borderRadius:6}))},options:{indexAxis:'y',scales:{x:{reverse:true,stacked:true,ticks:{precision:0}},y:{stacked:true,position:'right'}},plugins:{legend:{display:false},tooltip:tip}}}),
  c3:mk('c3',{type:'doughnut',data:{labels:SEC.map(s=>s.n),datasets:[{data:[],backgroundColor:gl(SECC,'d'),...edge}]},options:{cutout:'55%',layout:{padding:6},animation:{duration:1300,easing:'easeOutCubic',animateRotate:true,animateScale:true},plugins:{proDonut:{enabled:true,title:'إجمالي النقاط',colors:SECC,defaultIndex:0},legend:lgd(SECC),tooltip:tip}}}),
  c4:mk('c4',{type:'bar',data:{labels:D.cats,datasets:[{data:[],backgroundColor:gl(CATC,'h'),...edge,borderRadius:8}]},options:{indexAxis:'y',layout:{padding:{left:30}},scales:{x:{reverse:true,ticks:{precision:0}},y:{position:'right'}},plugins:{legend:{display:false},tooltip:tip,datalabels:{anchor:'end',align:'end'}}}}),
@@ -233,7 +239,7 @@ const ch={
       animation:{duration:1000,easing:'easeOutBack',delay:c=>c.type==='data'&&c.mode==='default'?c.dataIndex*120+c.datasetIndex*70:0},
       onHover:(e,els)=>{if(e.native&&e.native.target)e.native.target.style.cursor=els.length?'pointer':'default'},
       scales:{x:{grid:{display:false}},y:{beginAtZero:true,grace:'14%',ticks:{precision:0},position:'right'}},
-      plugins:{legend:lgd(SEVC,true),
+      plugins:{legend:lgd(SEVC,true,true),
         datalabels:{anchor:'end',align:'end',offset:2,color:'#064f49',textStrokeWidth:0,font:{weight:'900',size:15}},
         tooltip:{...tip,callbacks:{label:c=>` ${c.dataset.label}: ${c.parsed.y} نقطة`,
           footer:its=>{const c=its[0],ch=c.chart;let t=0;ch.data.datasets.forEach((d,k)=>{if(ch.isDatasetVisible(k))t+=d.data[c.dataIndex]||0});return t?`${(c.parsed.y/t*100).toFixed(1)}% من نقاط ${c.label} (الإجمالي ${t})`:''}}}}}}),
@@ -251,7 +257,7 @@ function setInsight(title, rows, colour='#8EEB4F'){
 }
 function renderSeverityBar(F){
   $('severityBar').innerHTML=SEV.map((s,v)=>`<button class="sev-btn ${selSev.has(v)?'active':''}" data-v="${v}" style="--k:${s.c}"><i class="dot"></i><span>${s.n}</span><b class="count">${F.filter(p=>p.v==v).length}</b></button>`).join('')+`<button class="sev-reset">الكل</button>`;
-  document.querySelectorAll('.sev-btn').forEach(b=>b.onclick=()=>{const v=+b.dataset.v;if(selSev.size==3){selSev.clear();selSev.add(v)}else if(selSev.has(v)){selSev.delete(v);if(!selSev.size)SEV.forEach((_,i)=>selSev.add(i))}else selSev.add(v);update(true)});
+  document.querySelectorAll('.sev-btn').forEach(b=>b.onclick=()=>pickSev(+b.dataset.v));
   document.querySelector('.sev-reset').onclick=()=>{SEV.forEach((_,i)=>selSev.add(i));update(true)};
 }
 function chartRows(kind, index, dataset){
@@ -347,7 +353,7 @@ function renderControls(){
     <div class="lvl"><div class="chip ${showProp?'':'off'}" id="chipP" style="--k:${PROP.c}"><em></em><span>إظهار المواقع على الخريطة</span><b>${ne}</b><button class="car ${openDD.has('e')?'op':''}" data-dd="e" title="القطاعات">▾</button></div>${openDD.has('e')?`<div class="dd ${fresh=='e'?'anim':''}">${optRows('e',0,ce,selEq)}</div>`:''}</div>
     <button class="pbtn ${openDD.has('r')?'op':''}" data-dd="r"><span>المقاول المسؤول والمساندة وقت الذروة</span><i>▾</i></button>${openDD.has('r')?`<div class="pop ${fresh=='r'?'anim':''}"><div class="resp">${resp}</div></div>`:''}`;
 
-  document.querySelectorAll('.chip[data-v]').forEach(e=>e.onclick=()=>{const v=+e.dataset.v;selSev.has(v)?selSev.delete(v):selSev.add(v);update(true)});
+  document.querySelectorAll('.chip[data-v]').forEach(e=>e.onclick=()=>pickSev(+e.dataset.v));
   $('chipP').onclick=()=>{showProp=!showProp;update(true)};
   document.querySelectorAll('.car,.pbtn').forEach(b=>b.onclick=ev=>{ev.stopPropagation();const k=b.dataset.dd,was=openDD.has(k);openDD.clear();if(!was){openDD.add(k);fresh=k}still=true;renderControls();still=false;fresh=null});
   document.querySelectorAll('.opt').forEach(o=>o.onclick=()=>{const i=+o.dataset.i;
