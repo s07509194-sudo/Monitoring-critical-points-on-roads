@@ -170,7 +170,7 @@ Chart.register({
     const showSeg=hasHov||hasDef,focus=hasHov?hov:hasDef?di:big;
     const k=1-Math.exp(-dt*24);let moving=false;
     vals.forEach((_,i)=>{const t=i===focus?1:0;if(st.th[i]==null)st.th[i]=0;st.th[i]+=(t-st.th[i])*k;if(Math.abs(t-st.th[i])>.004)moving=true});
-    const tgt=showSeg?vals[focus]:total;st.tot+=(tgt-st.tot)*(1-Math.exp(-dt*22));if(Math.abs(tgt-st.tot)>.4)moving=true;else st.tot=tgt;
+    const share=opt.shares&&showSeg,tgt=share?opt.shares[focus]:showSeg?vals[focus]:total;st.tot+=(tgt-st.tot)*(1-Math.exp(-dt*22));if(Math.abs(tgt-st.tot)>.4)moving=true;else st.tot=tgt;
     const a0=arcs[0],cx=a0.x,cy=a0.y,R=a0.outerRadius,rin=R*opt.cut;
     if(R>4){
       ctx.save();
@@ -209,13 +209,13 @@ Chart.register({
       });
       // الرقم في المنتصف
       const hv=showSeg;
-      const num=Math.round(st.tot);
+      const numTxt=Math.round(st.tot).toLocaleString('en-US')+(share?'%':'');
       const sub=hv?chart.data.labels[focus]:opt.title;
-      const pct=hv&&total?Math.round(vals[focus]/total*100)+'%':'';
+      const pct=share?`${vals[focus].toLocaleString('en-US')} نقطة`:hv&&total?Math.round(vals[focus]/total*100)+'%':'';
       ctx.textAlign='center';ctx.textBaseline='middle';
       ctx.font=`900 ${Math.round(Math.min(rin*.62,R*.4))}px Tajawal,Tahoma,sans-serif`;
       ctx.fillStyle='#064f49';
-      ctx.fillText(num.toLocaleString('en-US'),cx,cy-rin*(hv?.2:.1));
+      ctx.fillText(numTxt,cx,cy-rin*(hv?.2:.1));
       ctx.font=`700 ${Math.round(Math.min(rin*.25,16))}px Tajawal,Tahoma,sans-serif`;ctx.fillStyle='#3d7a72';
       ctx.fillText(sub,cx,cy+rin*(hv?.28:.36));
       if(pct){ctx.font=`800 ${Math.round(Math.min(rin*.22,15))}px Tajawal,Tahoma,sans-serif`;ctx.fillStyle=cols[focus];ctx.fillText(pct,cx,cy+rin*.58)}
@@ -230,7 +230,7 @@ Chart.register({id:'barFocus',
   afterDatasetDraw(chart){if(chart.canvas.id==='c5')chart.ctx.globalAlpha=1}});
 const mk=(id,cfg)=>new Chart($(id),cfg);
 const ch={
- c1:mk('c1',{type:'doughnut',data:{labels:SEV.map(s=>s.n),datasets:[{data:[],backgroundColor:gl(SEVC,'d'),...edge}]},options:{cutout:'55%',layout:{padding:6},animation:{duration:1300,easing:'easeOutCubic',animateRotate:true,animateScale:true},plugins:{proDonut:{enabled:true,title:'إجمالي النقاط',colors:SEVC},legend:lgd(SEVC,false,true),tooltip:tip}}}),
+ c1:mk('c1',{type:'doughnut',data:{labels:SEV.map(s=>s.n),datasets:[{data:[],backgroundColor:gl(SEVC,'d'),...edge}]},options:{cutout:'55%',layout:{padding:6},animation:{duration:1300,easing:'easeOutCubic',animateRotate:true,animateScale:true},plugins:{proDonut:{enabled:true,title:'نسبة المستوى',colors:SEVC,defaultIndex:0},legend:lgd(SEVC,false,true),tooltip:tip}}}),
  c2:mk('c2',{type:'bar',data:{labels:[],datasets:SEV.map(s=>({label:s.n,data:[],backgroundColor:gl(s.c,'h'),...edge,borderRadius:6}))},options:{indexAxis:'y',scales:{x:{reverse:true,stacked:true,ticks:{precision:0}},y:{stacked:true,position:'right'}},plugins:{legend:{display:false},tooltip:tip}}}),
  c3:mk('c3',{type:'doughnut',data:{labels:SEC.map(s=>s.n),datasets:[{data:[],backgroundColor:gl(SECC,'d'),...edge}]},options:{cutout:'55%',layout:{padding:6},animation:{duration:1300,easing:'easeOutCubic',animateRotate:true,animateScale:true},plugins:{proDonut:{enabled:true,title:'إجمالي النقاط',colors:SECC,defaultIndex:0},legend:lgd(SECC),tooltip:tip}}}),
  c4:mk('c4',{type:'bar',data:{labels:D.cats,datasets:[{data:[],backgroundColor:gl(CATC,'h'),...edge,borderRadius:8}]},options:{indexAxis:'y',layout:{padding:{left:30}},scales:{x:{reverse:true,ticks:{precision:0}},y:{position:'right'}},plugins:{legend:{display:false},tooltip:tip,datalabels:{anchor:'end',align:'end'}}}}),
@@ -415,6 +415,10 @@ function update(fit){
   if(fit&&(F.length||PF.length))map.fitBounds(L.latLngBounds(F.concat(PF).map(p=>[p.y,p.x])),{padding:[40,40],maxZoom:14});
   // charts
   ch.c1.data.datasets[0].data=cnt(F,p=>p.v,3);
+  { // نسبة كل مستوى من كل النقاط (بدون تأثير فلتر المستوى) لتبقى النسبة ذات معنى عند عزل مستوى واحد
+    const allSev=[0,0,0];P.forEach(p=>{if(selSec.has(p.s)&&selMat[p.v].has(p.s)&&selCat.has(p.c)&&(!roadMode||nearAxialRoad(p)))allSev[p.v]++});
+    const tt=allSev[0]+allSev[1]+allSev[2];ch.c1.options.plugins.proDonut.shares=allSev.map(n=>tt?Math.round(n/tt*100):0);
+  }
   const dm={};F.forEach(p=>{(dm[p.d]??=[0,0,0])[p.v]++});
   const top=Object.entries(dm).sort((a,b)=>b[1].reduce((x,y)=>x+y)-a[1].reduce((x,y)=>x+y)).slice(0,8);
   ch.c2.data.labels=top.map(t=>t[0]);ch.c2.data.datasets.forEach((d,v)=>d.data=top.map(t=>t[1][v]));
