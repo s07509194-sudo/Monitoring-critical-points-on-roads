@@ -226,21 +226,35 @@ Chart.register({
   }
 });
 Chart.register({id:'barFocus',
-  beforeDatasetDraw(chart,args){if(chart.canvas.id!=='c5')return;const a=chart.getActiveElements();if(a.length&&args.index!==a[0].datasetIndex)chart.ctx.globalAlpha=.38},
+  beforeDatasetsDraw(chart){if(chart.canvas.id!=='c5')return;
+    const st=chart._bf||(chart._bf={fa:[],t:performance.now(),raf:0}),now=performance.now(),dt=Math.min(.05,Math.max(.001,(now-st.t)/1000));st.t=now;
+    const k=1-Math.exp(-dt*14);let moving=false;
+    chart.data.datasets.forEach((_,i)=>{const t=chart._focusDs==null||chart._focusDs===i?1:.28;if(st.fa[i]==null)st.fa[i]=1;st.fa[i]+=(t-st.fa[i])*k;if(Math.abs(t-st.fa[i])>.01)moving=true;else st.fa[i]=t});
+    if(moving&&!st.raf)st.raf=requestAnimationFrame(()=>{st.raf=0;if(chart.ctx)chart.draw()})},
+  beforeDatasetDraw(chart,args){if(chart.canvas.id!=='c5'||!chart._bf)return;chart.ctx.globalAlpha=chart._bf.fa[args.index]??1},
   afterDatasetDraw(chart){if(chart.canvas.id==='c5')chart.ctx.globalAlpha=1}});
+// الصفحة كلها بـ html{zoom:.67} فتتحرك إحداثيات الماوس داخل الرسوم (يحتاج المستخدم يبعد المؤشر يمينًا ليتفاعل الشكل)
+// نعيد حساب موضع المؤشر من مستطيل الكانفس الفعلي حتى يتفاعل الشكل بالضبط تحت المؤشر
+Chart.register({id:'zoomFix',beforeEvent(chart,args){
+  const z=parseFloat(getComputedStyle(document.documentElement).zoom)||1;if(z===1)return;
+  const e=args.event,n=e&&e.native;if(!n)return;
+  const pt=(n.touches&&n.touches[0])||(n.changedTouches&&n.changedTouches[0])||n;if(pt.clientX==null)return;
+  const r=chart.canvas.getBoundingClientRect();if(!r.width||!r.height)return;
+  e.x=(pt.clientX-r.left)*chart.width/r.width;e.y=(pt.clientY-r.top)*chart.height/r.height;
+}});
 const mk=(id,cfg)=>new Chart($(id),cfg);
 const ch={
  c1:mk('c1',{type:'doughnut',data:{labels:SEV.map(s=>s.n),datasets:[{data:[],backgroundColor:gl(SEVC,'d'),...edge}]},options:{cutout:'55%',layout:{padding:6},animation:{duration:1300,easing:'easeOutCubic',animateRotate:true,animateScale:true},plugins:{proDonut:{enabled:true,title:'نسبة المستوى',colors:SEVC,defaultIndex:0},legend:lgd(SEVC,false,true),tooltip:tip}}}),
  c2:mk('c2',{type:'bar',data:{labels:[],datasets:SEV.map(s=>({label:s.n,data:[],backgroundColor:gl(s.c,'h'),...edge,borderRadius:6}))},options:{indexAxis:'y',scales:{x:{reverse:true,stacked:true,ticks:{precision:0}},y:{stacked:true,position:'right'}},plugins:{legend:{display:false},tooltip:tip}}}),
  c3:mk('c3',{type:'doughnut',data:{labels:SEC.map(s=>s.n),datasets:[{data:[],backgroundColor:gl(SECC,'d'),...edge}]},options:{cutout:'55%',layout:{padding:6},animation:{duration:1300,easing:'easeOutCubic',animateRotate:true,animateScale:true},plugins:{proDonut:{enabled:true,title:'إجمالي النقاط',colors:SECC,defaultIndex:0},legend:lgd(SECC),tooltip:tip}}}),
  c4:mk('c4',{type:'bar',data:{labels:D.cats,datasets:[{data:[],backgroundColor:gl(CATC,'h'),...edge,borderRadius:8}]},options:{indexAxis:'y',layout:{padding:{left:30}},scales:{x:{reverse:true,ticks:{precision:0}},y:{position:'right'}},plugins:{legend:{display:false},tooltip:tip,datalabels:{anchor:'end',align:'end'}}}}),
- c5:mk('c5',{type:'bar',data:{labels:SEC.map(s=>s.n),datasets:SEV.map(s=>({label:s.n,data:[],backgroundColor:gl(s.c,'v'),...edge,borderWidth:1.5,hoverBorderWidth:3,hoverBorderColor:'#fff',borderRadius:{topLeft:10,topRight:10,bottomLeft:3,bottomRight:3},borderSkipped:false}))},
+ c5:mk('c5',{type:'bar',data:{labels:SEC.map(s=>s.n),datasets:SEV.map(s=>({label:s.n,data:[],backgroundColor:gl(s.c,'v'),...edge,borderWidth:c=>c.chart._focusDs===c.datasetIndex?3:1.5,hoverBorderWidth:3,hoverBorderColor:'#fff',borderRadius:{topLeft:10,topRight:10,bottomLeft:3,bottomRight:3},borderSkipped:false}))},
     options:{barPercentage:.9,categoryPercentage:.78,interaction:{mode:'nearest',intersect:true},
       animation:{duration:1000,easing:'easeOutBack',delay:c=>c.type==='data'&&c.mode==='default'?c.dataIndex*120+c.datasetIndex*70:0},
-      onHover:(e,els)=>{if(e.native&&e.native.target)e.native.target.style.cursor=els.length?'pointer':'default'},
+      onHover:(e,els,chart)=>{if(e.native&&e.native.target)e.native.target.style.cursor=els.length?'pointer':'default';const f=els.length?els[0].datasetIndex:null;if(chart._focusDs!==f){chart._focusDs=f;chart.draw()}},
       scales:{x:{grid:{display:false}},y:{beginAtZero:true,grace:'14%',ticks:{precision:0},position:'right'}},
-      plugins:{legend:lgd(SEVC,true,true),
-        datalabels:{anchor:'end',align:'end',offset:2,color:'#064f49',textStrokeWidth:0,font:{weight:'900',size:15}},
+      plugins:{legend:{...lgd(SEVC,true,true),onHover:(e,it,lg)=>{lg.chart._focusDs=it.datasetIndex;lg.chart.draw()},onLeave:(e,it,lg)=>{lg.chart._focusDs=null;lg.chart.draw()}},
+        datalabels:{anchor:'end',align:'end',offset:2,color:'#064f49',textStrokeWidth:0,font:{weight:'900',size:15},opacity:c=>(c.chart._bf&&c.chart._bf.fa[c.datasetIndex])??1},
         tooltip:{...tip,callbacks:{label:c=>` ${c.dataset.label}: ${c.parsed.y} نقطة`,
           footer:its=>{const c=its[0],ch=c.chart;let t=0;ch.data.datasets.forEach((d,k)=>{if(ch.isDatasetVisible(k))t+=d.data[c.dataIndex]||0});return t?`${(c.parsed.y/t*100).toFixed(1)}% من نقاط ${c.label} (الإجمالي ${t})`:''}}}}}}),
  c6:mk('c6',{type:'bar',data:{labels:SEC.map(s=>s.n),datasets:[{data:[],backgroundColor:gl(SECC,'h'),...edge,borderRadius:8}]},options:{indexAxis:'y',layout:{padding:{left:40}},scales:{x:{reverse:true,max:100,ticks:{callback:v=>v+'%'}},y:{position:'right'}},plugins:{legend:{display:false},tooltip:{...tip,callbacks:{label:c=>c.parsed.x.toFixed(1)+'%'}},datalabels:{anchor:'end',align:'end',display:true,formatter:v=>v.toFixed(1)+'%'}}}})
@@ -268,10 +282,25 @@ function chartRows(kind, index, dataset){
   if(kind==='sectorSev')return P.filter(p=>p.s===index&&p.v===dataset);
   return P;
 }
-function focusChart(kind,index,dataset,title){
+// عودة كل شيء لأصله (كل القطاعات والمستويات والأنواع) وإلغاء التركيز الحالي
+function releaseFocus(){
+  SEC.forEach((_,i)=>{selSec.add(i);selMat.forEach(m=>m.add(i))});
+  SEV.forEach((_,i)=>selSev.add(i));D.cats.forEach((_,i)=>selCat.add(i));
+  insightFilter=null;update(true);setInsight('تفاصيل البيانات المرتبطة',P.filter(vis));
+}
+// هل هذا العنصر هو التركيز الحالي؟ (عندها الضغط عليه مرة أخرى يعيد كل شيء لأصله)
+function isFocused(kind,index,dataset){
+  if(kind==='sev')return selSev.size===1&&selSev.has(index);
+  if(kind==='sector')return selSec.size===1&&selSec.has(index);
+  if(kind==='cat')return selCat.size===1&&selCat.has(index);
+  if(kind==='sectorSev')return selSec.size===1&&selSec.has(index)&&selSev.size===1&&selSev.has(dataset);
+  return !!insightFilter&&insightFilter.kind===kind&&insightFilter.index===index&&insightFilter.dataset===dataset;
+}
+function focusChart(kind,index,dataset,title,opts={}){
+  if(isFocused(kind,index,dataset)){releaseFocus();return}
   const rows=chartRows(kind,index,dataset); insightFilter={kind,index,dataset};
   if(kind!=='cat'){selCat.clear();D.cats.forEach((_,i)=>selCat.add(i))}
-  if(kind==='sev'){selSev.clear();selSev.add(index)}
+  if(kind==='sev'){selSev.clear();selSev.add(index);if(opts.allSectors)SEC.forEach((_,i)=>{selSec.add(i);selMat.forEach(m=>m.add(i))})}
   if(kind==='sector'||kind==='sectorSev'){selSec.clear();selSec.add(index)}
   if(kind==='cat'){selCat.clear();selCat.add(index)}
   update(false);setInsight(title,rows);
@@ -282,7 +311,8 @@ ch.c1.options.onClick=(_,els)=>{if(els[0])focusChart('sev',els[0].index,null,SEV
 ch.c2.options.onClick=(_,els)=>{if(els[0]){const label=ch.c2.data.labels[els[0].index];focusChart('district',label,null,`بيانات الحي: ${label}`)}};
 ch.c3.options.onClick=(_,els)=>{if(els[0])focusChart('sector',els[0].index,null,`بيانات قطاع ${SEC[els[0].index].n}`)};
 ch.c4.options.onClick=(_,els)=>{if(els[0])focusChart('cat',els[0].index,null,`بيانات المشكلة: ${D.cats[els[0].index]}`)};
-ch.c5.options.onClick=(_,els)=>{if(els[0])focusChart('sectorSev',els[0].index,els[0].datasetIndex,`${SEV[els[0].datasetIndex].n} · ${SEC[els[0].index].n}`)};
+// الضغط على عمود يربط كل أعمدة نفس المستوى (كل القطاعات)، والضغط مرة أخرى يعيد كل شيء
+ch.c5.options.onClick=(_,els)=>{if(els[0]){const v=els[0].datasetIndex;focusChart('sev',v,null,`${SEV[v].n} · كل القطاعات`,{allSectors:true})}};
 ch.c6.options.onClick=(_,els)=>{if(els[0])focusChart('sector',els[0].index,null,`نسبة الخطورة العالية · ${SEC[els[0].index].n}`)};
 
 function resetDashboard(){
