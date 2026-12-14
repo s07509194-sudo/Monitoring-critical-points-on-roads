@@ -167,10 +167,12 @@ Chart.register({
     let big=-1;vals.forEach((v,i)=>{if(v>0&&(big<0||v>vals[big]))big=i});
     // defaultIndex: قطعة تُعرض في المنتصف تلقائيًا (مثل شمال المدينة) بدل الإجمالي، وتتحول للقطعة التي يقف عليها المؤشر
     const di=opt.defaultIndex,hasHov=hov>=0&&vals[hov]>0,hasDef=di!=null&&vals[di]>0;
-    const showSeg=hasHov||hasDef,focus=hasHov?hov:hasDef?di:big;
+    // centerMode:'selected' → المنتصف يعرض الإجمالي في الحالة العادية، ويتحول للقطاع المحدّد (بالضغط) فقط؛ والمرور بالمؤشر يؤثر على سُمك القطعة لا على المنتصف
+    const cm=opt.centerMode==='selected',sel=opt.selectedIndex,hasSel=cm&&sel!=null&&vals[sel]>0;
+    const showSeg=cm?hasSel:(hasHov||hasDef),cIdx=cm?sel:(hasHov?hov:hasDef?di:big),focus=hasHov?hov:cm?(hasSel?sel:big):hasDef?di:big;
     const k=1-Math.exp(-dt*24);let moving=false;
     vals.forEach((_,i)=>{const t=i===focus?1:0;if(st.th[i]==null)st.th[i]=0;st.th[i]+=(t-st.th[i])*k;if(Math.abs(t-st.th[i])>.004)moving=true});
-    const share=opt.shares&&showSeg,tgt=share?opt.shares[focus]:showSeg?vals[focus]:total;st.tot+=(tgt-st.tot)*(1-Math.exp(-dt*22));if(Math.abs(tgt-st.tot)>.4)moving=true;else st.tot=tgt;
+    const share=opt.shares&&showSeg,tgt=share?opt.shares[cIdx]:showSeg?vals[cIdx]:total;st.tot+=(tgt-st.tot)*(1-Math.exp(-dt*22));if(Math.abs(tgt-st.tot)>.4)moving=true;else st.tot=tgt;
     const a0=arcs[0],cx=a0.x,cy=a0.y,R=a0.outerRadius,rin=R*opt.cut;
     if(R>4){
       ctx.save();
@@ -210,15 +212,15 @@ Chart.register({
       // الرقم في المنتصف
       const hv=showSeg;
       const numTxt=Math.round(st.tot).toLocaleString('en-US')+(share?'%':'');
-      const sub=hv?chart.data.labels[focus]:opt.title;
-      const pct=share?`${vals[focus].toLocaleString('en-US')} نقطة`:hv&&total?Math.round(vals[focus]/total*100)+'%':'';
+      const sub=hv?chart.data.labels[cIdx]:opt.title;
+      const pct=share?`${vals[cIdx].toLocaleString('en-US')} نقطة`:cm?(hv&&opt.base?Math.round(vals[cIdx]/opt.base*100)+'% من الكل':''):hv&&total?Math.round(vals[cIdx]/total*100)+'%':'';
       ctx.textAlign='center';ctx.textBaseline='middle';
       ctx.font=`900 ${Math.round(Math.min(rin*.62,R*.4))}px Tajawal,Tahoma,sans-serif`;
       ctx.fillStyle='#064f49';
       ctx.fillText(numTxt,cx,cy-rin*(hv?.2:.1));
       ctx.font=`700 ${Math.round(Math.min(rin*.25,16))}px Tajawal,Tahoma,sans-serif`;ctx.fillStyle='#3d7a72';
-      ctx.fillText(sub,cx,cy+rin*(hv?.28:.36));
-      if(pct){ctx.font=`800 ${Math.round(Math.min(rin*.22,15))}px Tajawal,Tahoma,sans-serif`;ctx.fillStyle=cols[focus];ctx.fillText(pct,cx,cy+rin*.58)}
+      {let fs=Math.round(Math.min(rin*.25,16));while(fs>9&&(ctx.font=`700 ${fs}px Tajawal,Tahoma,sans-serif`,ctx.measureText(sub).width>rin*1.55))fs--;ctx.fillText(sub,cx,cy+rin*(hv?.28:.36))}
+      if(pct){ctx.font=`800 ${Math.round(Math.min(rin*.22,15))}px Tajawal,Tahoma,sans-serif`;ctx.fillStyle=cols[cIdx];ctx.fillText(pct,cx,cy+rin*.58)}
       ctx.restore();
     }
     if(moving&&!st.raf){st.raf=requestAnimationFrame(()=>{st.raf=0;if(chart.ctx)chart.draw()})}
@@ -246,7 +248,7 @@ const mk=(id,cfg)=>new Chart($(id),cfg);
 const ch={
  c1:mk('c1',{type:'doughnut',data:{labels:SEV.map(s=>s.n),datasets:[{data:[],backgroundColor:gl(SEVC,'d'),...edge}]},options:{cutout:'55%',layout:{padding:6},animation:{duration:1300,easing:'easeOutCubic',animateRotate:true,animateScale:true},plugins:{proDonut:{enabled:true,title:'نسبة المستوى',colors:SEVC,defaultIndex:0},legend:lgd(SEVC,false,true),tooltip:tip}}}),
  c2:mk('c2',{type:'bar',data:{labels:[],datasets:SEV.map(s=>({label:s.n,data:[],backgroundColor:gl(s.c,'h'),...edge,borderRadius:6}))},options:{indexAxis:'y',scales:{x:{reverse:true,stacked:true,ticks:{precision:0}},y:{stacked:true,position:'right'}},plugins:{legend:{display:false},tooltip:tip}}}),
- c3:mk('c3',{type:'doughnut',data:{labels:SEC.map(s=>s.n),datasets:[{data:[],backgroundColor:gl(SECC,'d'),...edge}]},options:{cutout:'55%',layout:{padding:6},animation:{duration:1300,easing:'easeOutCubic',animateRotate:true,animateScale:true},plugins:{proDonut:{enabled:true,title:'إجمالي النقاط',colors:SECC,defaultIndex:0},legend:lgd(SECC),tooltip:tip}}}),
+ c3:mk('c3',{type:'doughnut',data:{labels:SEC.map(s=>s.n),datasets:[{data:[],backgroundColor:gl(SECC,'d'),...edge}]},options:{cutout:'55%',layout:{padding:6},animation:{duration:1300,easing:'easeOutCubic',animateRotate:true,animateScale:true},plugins:{proDonut:{enabled:true,title:'إجمالي النقاط الحرجة',colors:SECC,centerMode:'selected'},legend:lgd(SECC),tooltip:tip}}}),
  c4:mk('c4',{type:'bar',data:{labels:D.cats,datasets:[{data:[],backgroundColor:gl(CATC,'h'),...edge,borderRadius:8}]},options:{indexAxis:'y',layout:{padding:{left:30}},scales:{x:{reverse:true,ticks:{precision:0}},y:{position:'right'}},plugins:{legend:{display:false},tooltip:tip,datalabels:{anchor:'end',align:'end'}}}}),
  c5:mk('c5',{type:'bar',data:{labels:SEC.map(s=>s.n),datasets:SEV.map(s=>({label:s.n,data:[],backgroundColor:gl(s.c,'v'),...edge,borderWidth:c=>c.chart._focusDs===c.datasetIndex?3:1.5,hoverBorderWidth:3,hoverBorderColor:'#fff',borderRadius:{topLeft:10,topRight:10,bottomLeft:3,bottomRight:3},borderSkipped:false}))},
     options:{barPercentage:.9,categoryPercentage:.78,interaction:{mode:'nearest',intersect:true},
@@ -453,6 +455,10 @@ function update(fit){
   const top=Object.entries(dm).sort((a,b)=>b[1].reduce((x,y)=>x+y)-a[1].reduce((x,y)=>x+y)).slice(0,8);
   ch.c2.data.labels=top.map(t=>t[0]);ch.c2.data.datasets.forEach((d,v)=>d.data=top.map(t=>t[1][v]));
   ch.c3.data.datasets[0].data=cnt(F,p=>p.s,SEC.length);
+  { // القطاع المحدّد بالضغط (إن وُجد واحد فقط) وإجمالي كل القطاعات لحساب نسبته، بدون تأثير فلتر القطاع
+    const o=ch.c3.options.plugins.proDonut;o.selectedIndex=selSec.size===1?[...selSec][0]:null;
+    o.base=P.filter(p=>selSev.has(p.v)&&selMat[p.v].has(p.s)&&selCat.has(p.c)&&(!roadMode||nearAxialRoad(p))).length;
+  }
   ch.c4.data.datasets[0].data=cnt(F,p=>p.c,D.cats.length);
   ch.c5.data.datasets.forEach((d,v)=>d.data=SEC.map((_,s)=>F.filter(p=>p.s==s&&p.v==v).length));
   ch.c6.data.datasets[0].data=SEC.map((_,s)=>{const a=P.filter(p=>p.s==s);return selSec.has(s)?a.filter(p=>p.v==0).length/a.length*100:0});
