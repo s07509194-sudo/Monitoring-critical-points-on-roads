@@ -4,3 +4,29 @@ main .right .panel,main .left .panel,main .bottom .panel{
   border:1px solid rgba(8,127,115,.4)!important;
   box-shadow:0 8px 22px rgba(0,65,56,.16),inset 0 1px rgba(255,255,255,.9)!important}
 main .right .panel h3,main .left .panel h3,main .bottom .panel h3{color:#064f49}
+
+/* إطار زجاجي لامع لعناوين الرسوم البيانية */
+.panel:has(canvas) h3{
+  position:relative;overflow:hidden;isolation:isolate;
+  width:fit-content;max-width:100%;padding:6px 16px!important;
+  border-radius:12px;border:1px solid rgba(255,255,255,.9);
+  background:linear-gradient(135deg,rgba(255,255,255,.75),rgba(255,255,255,.2) 50%,rgba(34,211,238,.18));
+  -webkit-backdrop-filter:blur(10px) saturate(150%);backdrop-filter:blur(10px) saturate(150%);
+  box-shadow:0 4px 14px rgba(8,127,115,.18),0 0 0 1px rgba(8,127,115,.14),inset 0 1px 0 #fff;
+}
+.panel:has(canvas) h3::after{
+  content:"";position:absolute;top:0;bottom:0;left:-60%;width:40%;pointer-events:none;
+  background:linear-gradient(100deg,transparent,rgba(255,255,255,.95),transparent);
+  transform:skewX(-20deg);animation:titleShine 3.5s ease-in-out infinite;
+}
+@keyframes titleShine{0%{left:-60%}55%,100%{left:130%}}
+@media (prefers-reduced-motion:reduce){.panel:has(canvas) h3::after{animation:none;display:none}}
+
+/* زر الرابط الزجاجي في الهيدر */
+header .header-link{text-decoration:none;color:#fff;font-size:13px;line-height:1.4;
+  background:rgba(255,255,255,.14);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 4px 14px rgba(0,0,0,.18)}
+header .header-link:hover{background:rgba(255,255,255,.3)}
+header a.header-reset.header-link{color:#fff!important;background:linear-gradient(135deg,rgba(255,255,255,.28),rgba(255,255,255,.06))!important;border:1px solid rgba(255,255,255,.65)!important}
+header a.header-reset.header-link:hover{background:rgba(255,255,255,.32)!important}
+header button.header-reset.header-icon{width:40px;height:40px;padding:0!important;border-radius:50%;display:inline-flex;align-items:center;justify-content:center}

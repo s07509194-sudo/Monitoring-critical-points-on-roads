@@ -137,9 +137,11 @@ function pickSev(v){
 }
 const lgd=(cols,byDataset,sevMode)=>({position:'bottom',rtl:true,textDirection:'rtl',...(sevMode?{onClick:(_e,it)=>pickSev(byDataset?it.datasetIndex:it.index)}:{}),labels:{color:'#15534d',boxWidth:14,boxHeight:14,font:{size:14,weight:'800'},generateLabels:ch=>(byDataset?ch.data.datasets:ch.data.labels).map((x,i)=>({text:byDataset?x.label:x,fontColor:'#15534d',fillStyle:cols[i],strokeStyle:'#15534d',lineWidth:1.5,hidden:sevMode?!selSev.has(i):byDataset?!ch.isDatasetVisible(i):!ch.getDataVisibility(i),index:i,datasetIndex:i}))}});
 const CATC=['#ff6ad5','#22d3ee','#ffc400','#5b8cff','#ff8a3d','#2ee59d'];
+const REPORTC=['#22d3ee','#ff6ad5','#5b8cff','#c44ad9']; // شمال، غرب، جنوب، شرق
+const EQUIP=['عدد الأفراد','الدعم','مضخة','وايت','شيول','قلاب'], EQUIPN=[104,63,18,27,13,34], EQUIPC=['#7c3aed','#e85d9e','#6c63ff','#00b8d9','#ffb000','#ef6c8f'];
+const EQUIP_BY_SEC=[[22,14,18,27,13,34],[35,20,12,21,9,26],[18,11,24,31,16,38],[29,18,15,19,12,29]];
+const PROBLEM_LABELS=D.cats.filter(x=>x!=='توجد مناهل تصريف'), PROBLEMC=CATC.slice(0,5);
 const SECC=SEC.map(s=>s.c), SEVC=SEV.map(s=>s.c);
-// ألوان متباينة خاصة برسم نصيب القطاعات، مستوحاة من رسم أنواع المشكلات
-const SECTOR_SHAREC=['#22d3ee','#ff6ad5','#5b8cff','#c44ad9'];
 
 /* ---------- charts ---------- */
 Chart.defaults.color='#15534d';Chart.defaults.font.family="Tajawal,Tahoma,sans-serif";Chart.defaults.font.size=14;Chart.defaults.font.weight='700';
@@ -250,19 +252,10 @@ const smallBar=c=>c.dataset.data[c.dataIndex]<((c.chart.scales.x&&c.chart.scales
 const mk=(id,cfg)=>new Chart($(id),cfg);
 const ch={
  c1:mk('c1',{type:'doughnut',data:{labels:SEV.map(s=>s.n),datasets:[{data:[],backgroundColor:gl(SEVC,'d'),...edge}]},options:{cutout:'55%',layout:{padding:6},animation:{duration:1300,easing:'easeOutCubic',animateRotate:true,animateScale:true},plugins:{proDonut:{enabled:true,title:'نسبة المستوى',colors:SEVC,defaultIndex:0},legend:lgd(SEVC,false,true),tooltip:tip}}}),
- c2:mk('c2',{type:'bar',data:{labels:[],datasets:SEV.map(s=>({label:s.n,data:[],backgroundColor:gl(s.c,'h'),...edge,borderRadius:6}))},options:{indexAxis:'y',scales:{x:{reverse:true,stacked:true,ticks:{precision:0}},y:{stacked:true,position:'right'}},plugins:{legend:{display:false},tooltip:tip}}}),
- c3:mk('c3',{type:'doughnut',data:{labels:SEC.map(s=>s.n),datasets:[{data:[],backgroundColor:gl(SECTOR_SHAREC,'d'),...edge}]},options:{cutout:'55%',layout:{padding:6},animation:{duration:1300,easing:'easeOutCubic',animateRotate:true,animateScale:true},plugins:{proDonut:{enabled:true,title:'إجمالي النقاط الحرجة',colors:SECTOR_SHAREC,centerMode:'selected'},legend:lgd(SECTOR_SHAREC),tooltip:tip}}}),
- c4:mk('c4',{type:'bar',data:{labels:D.cats,datasets:[{data:[],backgroundColor:gl(CATC,'h'),...edge,borderRadius:8}]},options:{indexAxis:'y',layout:{padding:{left:30}},scales:{x:{reverse:true,ticks:{precision:0}},y:{position:'right'}},plugins:{legend:{display:false},tooltip:tip,datalabels:{anchor:'end',align:c=>smallBar(c)?'end':'start',offset:8,color:c=>smallBar(c)?'#064f49':'#fff',textStrokeWidth:c=>smallBar(c)?0:3,clamp:true}}}}),
- c5:mk('c5',{type:'bar',data:{labels:SEC.map(s=>s.n),datasets:SEV.map(s=>({label:s.n,data:[],backgroundColor:gl(s.c,'v'),...edge,borderWidth:c=>c.chart._focusDs===c.datasetIndex?3:1.5,hoverBorderWidth:3,hoverBorderColor:'#fff',borderRadius:{topLeft:10,topRight:10,bottomLeft:3,bottomRight:3},borderSkipped:false}))},
-    options:{barPercentage:.9,categoryPercentage:.78,interaction:{mode:'nearest',intersect:true},
-      animation:{duration:1000,easing:'easeOutBack',delay:c=>c.type==='data'&&c.mode==='default'?c.dataIndex*120+c.datasetIndex*70:0},
-      onHover:(e,els,chart)=>{if(e.native&&e.native.target)e.native.target.style.cursor=els.length?'pointer':'default';const f=els.length?els[0].datasetIndex:null;if(chart._focusDs!==f){chart._focusDs=f;chart.draw()}},
-      scales:{x:{grid:{display:false}},y:{beginAtZero:true,grace:'14%',ticks:{precision:0},position:'right'}},
-      plugins:{legend:{...lgd(SEVC,true,true),onHover:(e,it,lg)=>{lg.chart._focusDs=it.datasetIndex;lg.chart.draw()},onLeave:(e,it,lg)=>{lg.chart._focusDs=null;lg.chart.draw()}},
-        datalabels:{anchor:'end',align:'end',offset:2,color:'#064f49',textStrokeWidth:0,font:{weight:'900',size:15},opacity:c=>(c.chart._bf&&c.chart._bf.fa[c.datasetIndex])??1},
-        tooltip:{...tip,callbacks:{label:c=>` ${c.dataset.label}: ${c.parsed.y} نقطة`,
-          footer:its=>{const c=its[0],ch=c.chart;let t=0;ch.data.datasets.forEach((d,k)=>{if(ch.isDatasetVisible(k))t+=d.data[c.dataIndex]||0});return t?`${(c.parsed.y/t*100).toFixed(1)}% من نقاط ${c.label} (الإجمالي ${t})`:''}}}}}}),
- c6:mk('c6',{type:'bar',data:{labels:SEC.map(s=>s.n),datasets:[{data:[],backgroundColor:gl(SECC,'h'),...edge,borderRadius:8}]},options:{indexAxis:'y',layout:{padding:{left:40}},scales:{x:{reverse:true,max:100,ticks:{callback:v=>v+'%'}},y:{position:'right'}},plugins:{legend:{display:false},tooltip:{...tip,callbacks:{label:c=>c.parsed.x.toFixed(1)+'%'}},datalabels:{anchor:'center',align:'center',display:true,formatter:v=>v.toFixed(1)+'%'}}}})
+ c2:mk('c2',{type:'bar',data:{labels:EQUIP,datasets:[{label:'عدد المعدات',data:EQUIPN,backgroundColor:EQUIPC,...edge,borderRadius:8}]},options:{indexAxis:'y',scales:{x:{reverse:true,ticks:{precision:0}},y:{position:'right'}},plugins:{legend:{display:false},tooltip:{...tip,callbacks:{label:c=>` ${c.label}: ${c.parsed.x} `}}}}}),
+ c3:mk('c3',{type:'doughnut',data:{labels:SEC.map(s=>s.n),datasets:[{data:[],backgroundColor:gl(REPORTC,'d'),...edge}]},options:{cutout:'55%',layout:{padding:6},animation:{duration:1300,easing:'easeOutCubic',animateRotate:true,animateScale:true},plugins:{proDonut:{enabled:true,title:'إجمالي البلاغات',colors:REPORTC,centerMode:'selected'},legend:lgd(REPORTC),tooltip:tip}}}),
+ c4:mk('c4',{type:'bar',data:{labels:PROBLEM_LABELS,datasets:[{data:[],backgroundColor:gl(PROBLEMC,'h'),...edge,borderRadius:8}]},options:{indexAxis:'y',layout:{padding:{left:30}},scales:{x:{reverse:true,ticks:{precision:0}},y:{position:'right'}},plugins:{legend:{display:false},tooltip:tip,datalabels:{anchor:'end',align:c=>smallBar(c)?'end':'start',offset:8,color:c=>smallBar(c)?'#064f49':'#fff',textStrokeWidth:c=>smallBar(c)?0:3,clamp:true}}}}),
+ c5:mk('c5',{type:'line',data:{labels:[],datasets:[{label:'درجة الحرارة',data:[],borderColor:'#087f73',backgroundColor:'rgba(8,127,115,.16)',fill:true,tension:.38,pointRadius:3,pointHoverRadius:6,pointBackgroundColor:'#fff',pointBorderWidth:2,pointBorderColor:'#087f73',yAxisID:'temp'},{label:'احتمال الهطول',data:[],borderColor:'#4b8fe8',backgroundColor:'rgba(75,143,232,.10)',fill:true,tension:.38,pointRadius:2,pointHoverRadius:5,pointBackgroundColor:'#fff',pointBorderWidth:2,pointBorderColor:'#4b8fe8',yAxisID:'rain'}]},options:{interaction:{mode:'index',intersect:false},animation:{duration:850,easing:'easeOutCubic'},scales:{x:{grid:{display:false},ticks:{maxRotation:0,autoSkip:true,maxTicksLimit:8}},temp:{position:'right',title:{display:true,text:'°م'},grid:{color:'rgba(21,83,77,.15)'}},rain:{position:'left',min:0,max:100,title:{display:true,text:'هطول %'},ticks:{callback:v=>v+'%'},grid:{display:false}}},plugins:{legend:{position:'bottom',rtl:true,labels:{usePointStyle:true,boxWidth:8,font:{size:11,weight:'800'}}},tooltip:{...tip,callbacks:{label:c=>c.datasetIndex===0?` الحرارة: ${c.parsed.y}°م`:` احتمال الهطول: ${c.parsed.y}%`}}}}})
 	};
 Object.values(ch).forEach(c=>{if(c.options.scales)Object.values(c.options.scales).forEach(s=>{s.grid={...(s.grid||{}),display:true,color:'rgba(21,83,77,.24)',lineWidth:1};s.border={...(s.border||{}),color:'rgba(21,83,77,.34)'}})});
 
@@ -313,12 +306,11 @@ function focusChart(kind,index,dataset,title,opts={}){
 
 // جعل كل تقسيم في الرسوم البيانية قابلاً للنقر لعرض بياناته
 ch.c1.options.onClick=(_,els)=>{if(els[0])focusChart('sev',els[0].index,null,SEV[els[0].index].n)};
-ch.c2.options.onClick=(_,els)=>{if(els[0]){const label=ch.c2.data.labels[els[0].index];focusChart('district',label,null,`بيانات الحي: ${label}`)}};
+ch.c2.options.onClick=()=>{};
 ch.c3.options.onClick=(_,els)=>{if(els[0])focusChart('sector',els[0].index,null,`بيانات قطاع ${SEC[els[0].index].n}`)};
 ch.c4.options.onClick=(_,els)=>{if(els[0])focusChart('cat',els[0].index,null,`بيانات المشكلة: ${D.cats[els[0].index]}`)};
 // الضغط على عمود يربط كل أعمدة نفس المستوى (كل القطاعات)، والضغط مرة أخرى يعيد كل شيء
-ch.c5.options.onClick=(_,els)=>{if(els[0]){const v=els[0].datasetIndex;focusChart('sev',v,null,`${SEV[v].n} · كل القطاعات`,{allSectors:true})}};
-ch.c6.options.onClick=(_,els)=>{if(els[0])focusChart('sector',els[0].index,null,`نسبة الخطورة العالية · ${SEC[els[0].index].n}`)};
+
 
 function resetDashboard(){
   SEC.forEach((_,i)=>{selSec.add(i);selEq.add(i);selMat.forEach(m=>m.add(i))});
@@ -415,6 +407,25 @@ function pointPopupHtml(p){
    `<div class="pt-links">${links}</div></div>`;
 }
 
+/* ---------- weather + sector risk map ---------- */
+const WEATHER={lat:24.47,lon:39.6,range:'hourly',hourly:null,daily:null};
+let riskMap=null,riskLayers=[],weatherPoints=[];
+function weatherCodeLabel(code){if(code===0)return 'صحو';if([1,2,3].includes(code))return 'غائم جزئيًا';if([45,48].includes(code))return 'ضباب';if([51,53,55,56,57].includes(code))return 'رذاذ';if([61,63,65,66,67,80,81,82].includes(code))return 'أمطار';if([95,96,99].includes(code))return 'عواصف';return '—'}
+function weatherIcon(code){return code===0?'☀️':[1,2,3].includes(code)?'⛅':[61,63,65,80,81,82].includes(code)?'🌧️':[95,96,99].includes(code)?'⛈️':'☁️'}
+function weatherChartData(range){if(range==='daily'&&!WEATHER.daily)return null;if(range==='hourly'&&!WEATHER.hourly)return null;const d=range==='daily'?WEATHER.daily:WEATHER.hourly;return range==='daily'?{labels:d.time.map(x=>new Date(x).toLocaleDateString('ar-SA',{weekday:'short',day:'numeric'})),temp:d.temperature_2m_max.map((v,i)=>Math.round(v)),rain:d.precipitation_probability_max.map(v=>Math.round(v))}:{labels:d.time.map(x=>new Date(x).toLocaleTimeString('ar-SA',{hour:'numeric'})),temp:d.temperature_2m.map(v=>Math.round(v)),rain:d.precipitation_probability.map(v=>Math.round(v))}}
+function renderWeather(){const data=weatherChartData(WEATHER.range);if(!data)return;ch.c5.data.labels=data.labels;ch.c5.data.datasets[0].data=data.temp;ch.c5.data.datasets[1].data=data.rain;ch.c5.update();const i=0,cur=data.temp[i],rain=data.rain[i];$('weatherSummary').innerHTML=`<span class="weather-now">${weatherIcon(WEATHER.hourly?.weather_code?.[0]??0)} ${weatherCodeLabel(WEATHER.hourly?.weather_code?.[0]??0)}</span><b>${cur}°م</b><span>احتمال الهطول ${rain}%</span>`;const strip=$('weatherStrip');if(strip){const n=WEATHER.range==='daily'?7:8;strip.innerHTML=data.labels.slice(0,n).map((x,k)=>`<div class="weather-hour" title="${weatherCodeLabel(WEATHER.range==='daily'?WEATHER.daily.weather_code[k]:WEATHER.hourly.weather_code[k])}"><span class="wh-time">${x}</span><span class="wh-icon">${weatherIcon(WEATHER.range==='daily'?WEATHER.daily.weather_code[k]:WEATHER.hourly.weather_code[k])}</span><b class="wh-temp">${data.temp[k]}°</b><span class="wh-rain">${data.rain[k]}% هطول</span></div>`).join('')}$('weatherSource').textContent=`المصدر: Open‑Meteo · ${WEATHER.range==='hourly'?'توقعات كل ساعة':'توقعات يومية'} · آخر تحديث ${new Date().toLocaleTimeString('ar-SA',{hour:'2-digit',minute:'2-digit'})}`}
+async function loadWeather(){try{const u='https://api.open-meteo.com/v1/forecast?latitude='+WEATHER.lat+'&longitude='+WEATHER.lon+'&timezone=Asia%2FRiyadh&forecast_days=7&hourly=temperature_2m,precipitation_probability,weather_code&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code';const r=await fetch(u);if(!r.ok)throw Error('weather');const j=await r.json();WEATHER.hourly={time:j.hourly.time.slice(0,48),temperature_2m:j.hourly.temperature_2m.slice(0,48),precipitation_probability:j.hourly.precipitation_probability.slice(0,48),weather_code:j.hourly.weather_code.slice(0,48)};WEATHER.daily=j.daily;renderWeather()}catch(e){$('weatherSummary').innerHTML='<span class="weather-status">تعذر الاتصال بخدمة الطقس، ستظهر البيانات عند توفر الإنترنت.</span>';}}
+document.querySelectorAll('.weather-tab').forEach(b=>b.onclick=()=>{document.querySelectorAll('.weather-tab').forEach(x=>x.classList.toggle('active',x===b));WEATHER.range=b.dataset.range;renderWeather()});
+function riskColour(v){return v>=60?'#ff2d55':v>=30?'#ffc400':'#2ee59d'}
+function rainColour(mm){return mm>=10?'#ef233c':mm>=3?'#ffc400':'#2ee59d'}
+function boundaryColour(mm,pct,hasRain){return hasRain?(mm>=10?'#ef233c':mm>=3?'#ffc400':'#2ee59d'):(pct>=60?'#ef233c':pct>=30?'#ffc400':'#2ee59d')}
+function updateWeatherPoints(){weatherPoints.forEach(o=>{const mm=Number(o.rain||0),c=rainColour(mm);o.layer.setStyle({fillColor:c,color:'#fff',fillOpacity:.84,weight:2});o.layer.setRadius(Math.max(8,Math.min(18,8+mm*1.6)));o.layer.bindTooltip(`<span class="weather-point-tip">${o.label}<br>الحرارة: ${o.temp}°م<br>الهطول: ${mm} مم</span>`,{sticky:true,permanent:false});o.layer.bindPopup(`<div class="risk-popup"><h4>${o.label}</h4><b style="color:${c}">${mm} مم</b><small>كمية المطر المتوقعة</small><small>درجة الحرارة ${o.temp}°م</small></div>`)});if(riskMap&&riskLayers.length){riskLayers.forEach((l,i)=>{const secIndex=l.idx??i,center=l.getBounds().getCenter();let nearest=weatherPoints.reduce((best,o)=>{const d=center.distanceTo([o.lat,o.lon]);return !best||d<best.d?{o,d}:best},null);const hasRain=Boolean(nearest);const mm=hasRain?Number(nearest.o.rain||0):0;const temp=hasRain?nearest.o.temp:'—';const base=P.filter(x=>x.s===secIndex);const pct=base.length?base.filter(x=>x.v===0).length/base.length*100:0;const c=boundaryColour(mm,pct,hasRain);l.setStyle({color:SEC[secIndex].c,fillColor:c,fillOpacity:selSec.has(secIndex)?.34:.20,weight:selSec.has(secIndex)?3:2});l.bindTooltip(`<span class="risk-tooltip"><strong>${SEC[secIndex].n}</strong><br>كمية المطر: ${hasRain?mm+' مم':'غير متاحة'}<br>درجة الحرارة: ${temp}${hasRain?'°م':''}</span>`,{sticky:true})})}}
+function updateRiskMap(){if(!riskMap)return;const values=SEC.map((_,s)=>{const a=P.filter(p=>p.s===s);return {hi:a.filter(p=>p.v===0).length,total:a.length,pct:a.length?Math.round(a.filter(p=>p.v===0).length/a.length*100):0}});riskLayers.forEach((l,i)=>{const v=values[i];l.setStyle({color:SEC[i].c,fillColor:'#fff',fillOpacity:selSec.has(i)?.08:.03,weight:selSec.has(i)?2.4:1.2});l.bindTooltip(`<span class="risk-tooltip">${SEC[i].n}</span>`,{sticky:true})});updateWeatherPoints()}
+function addBoundaryKey(){const key=L.control({position:'bottomright'});key.onAdd=()=>{const d=L.DomUtil.create('div','boundary-key');d.innerHTML='<strong>مستويات الخطورة (كمية الأمطار)</strong><span><i style="background:#2ee59d"></i> منخفض</span><span><i style="background:#ffc400"></i> متوسط</span><span><i style="background:#ef233c"></i> عالٍ</span><small>عند غياب القراءة يعتمد اللون على مستوى الخطورة</small>';L.DomEvent.disableClickPropagation(d);return d};key.addTo(riskMap)}
+function initRiskMap(){const el=$('riskMap');if(!el)return;riskMap=L.map(el,{zoomControl:false,attributionControl:true,scrollWheelZoom:true,dragging:true});L.control.zoom({position:'bottomleft'}).addTo(riskMap);L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:17,attribution:'© OpenStreetMap'}).addTo(riskMap);riskLayers=D.mun.features.map(f=>{const l=L.geoJSON(f);l.idx=SEC.findIndex(s=>s.n===f.properties.n);l.addTo(riskMap);return l});const all=L.featureGroup(riskLayers);riskMap.fitBounds(all.getBounds(),{padding:[18,18]});addBoundaryKey();updateRiskMap();setTimeout(()=>riskMap.invalidateSize(),250)}
+async function loadWeatherMap(){if(!riskMap)return;const coords=[['شمال المدينة',24.62,39.60],['غرب المدينة',24.47,39.45],['وسط المدينة',24.47,39.60],['شرق المدينة',24.47,39.75],['جنوب المدينة',24.32,39.60]];try{const rows=await Promise.all(coords.map(async ([label,lat,lon])=>{const u=`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&timezone=Asia%2FRiyadh&forecast_days=1&current=temperature_2m,precipitation`;const j=await fetch(u).then(r=>r.json());return {label,lat,lon,temp:Math.round(j.current.temperature_2m),rain:Number(j.current.precipitation||0)}}));weatherPoints=rows.map(o=>({...o,layer:L.circleMarker([o.lat,o.lon],{radius:10}).addTo(riskMap)}));updateWeatherPoints()}catch(e){weatherPoints=[]}}
+initRiskMap();loadWeather();loadWeatherMap();
+
 /* ---------- update ---------- */
 function update(fit){
   const F=tunnelMode?[]:P.filter(vis);
@@ -454,18 +465,18 @@ function update(fit){
     const allSev=[0,0,0];P.forEach(p=>{if(selSec.has(p.s)&&selMat[p.v].has(p.s)&&selCat.has(p.c)&&(!roadMode||nearAxialRoad(p)))allSev[p.v]++});
     const tt=allSev[0]+allSev[1]+allSev[2];ch.c1.options.plugins.proDonut.shares=allSev.map(n=>tt?Math.round(n/tt*100):0);
   }
-  const dm={};F.forEach(p=>{(dm[p.d]??=[0,0,0])[p.v]++});
-  const top=Object.entries(dm).sort((a,b)=>b[1].reduce((x,y)=>x+y)-a[1].reduce((x,y)=>x+y)).slice(0,8);
-  ch.c2.data.labels=top.map(t=>t[0]);ch.c2.data.datasets.forEach((d,v)=>d.data=top.map(t=>t[1][v]));
+  // بيانات مؤقتة للمعدات لحين ربطها بجدول الأصول الفعلي
+  ch.c2.data.labels=EQUIP;ch.c2.data.datasets[0].data=EQUIP.map((_,k)=>[...selSec].reduce((sum,sec)=>sum+(EQUIP_BY_SEC[sec]?.[k]||0),0));
   ch.c3.data.datasets[0].data=cnt(F,p=>p.s,SEC.length);
   { // القطاع المحدّد بالضغط (إن وُجد واحد فقط) وإجمالي كل القطاعات لحساب نسبته، بدون تأثير فلتر القطاع
     const o=ch.c3.options.plugins.proDonut;o.selectedIndex=selSec.size===1?[...selSec][0]:null;
     o.base=P.filter(p=>selSev.has(p.v)&&selMat[p.v].has(p.s)&&selCat.has(p.c)&&(!roadMode||nearAxialRoad(p))).length;
   }
-  ch.c4.data.datasets[0].data=cnt(F,p=>p.c,D.cats.length);
-  ch.c5.data.datasets.forEach((d,v)=>d.data=SEC.map((_,s)=>F.filter(p=>p.s==s&&p.v==v).length));
-  ch.c6.data.datasets[0].data=SEC.map((_,s)=>{const a=P.filter(p=>p.s==s);return selSec.has(s)?a.filter(p=>p.v==0).length/a.length*100:0});
+  const issueData=D.cats.filter(x=>x!=='توجد مناهيل تصريف').map(label=>{const ci=D.cats.indexOf(label);return F.filter(p=>p.c===ci).length});
+  ch.c4.data.labels=PROBLEM_LABELS;ch.c4.data.datasets[0].data=issueData;
+  
   Object.values(ch).forEach(c=>c.update());
+  updateRiskMap();
   if($('insight') && !$('insight').querySelector('.detail-grid') && !insightFilter)setInsight('تفاصيل البيانات المرتبطة',F);
 }
 update(true);
