@@ -6,3 +6,36 @@
 .tunnel-card.tunnel-card .road-total>span{font-size:15px}
 .tunnel-card.tunnel-card .road-total>strong{font-size:29px}
 .tunnel-card.tunnel-card .road-total>strong small{font-size:14px}
+
+/* عناوين وبيانات مختصرة وواضحة لكارتي الطرق المحورية والأنفاق */
+#roadCard .road-title h3,#tunnelCard .road-title h3{font-size:22px!important;font-weight:800!important;margin:0}
+#roadCard .road-count-label,#tunnelCard .road-count-label,
+#roadCard .road-total>span,#tunnelCard .road-total>span{font-size:17px!important;font-weight:800!important;color:#fff;white-space:nowrap}
+#roadCard .road-count-value,#tunnelCard .road-count-value{font-size:30px!important;font-weight:800}
+#roadCard .road-total>strong,#tunnelCard .road-total>strong{font-size:25px!important;font-weight:800}
+
+/* كارت مستوى الخطورة قبل الطرق المحورية وبنفس حجمه */
+.filters #roadCard,.filters #sev{order:0}
+.filters #sev{order:-1!important;width:295px!important;min-width:295px!important;flex:0 0 295px!important;align-self:stretch}
+.filters #sev h3{font-size:22px!important;font-weight:800!important}
+@media(max-width:1000px){.filters #sev{width:100%!important;min-width:0!important;flex:1 1 100%!important}}
+
+/* تصغير كارت الطرق المحورية */
+.filters #roadCard{width:295px;min-width:295px;flex:0 0 295px}
+@media(max-width:1000px){.filters #roadCard{width:100%;min-width:0;flex:1 1 100%}}
+/* توزيع سطور كارت الأنفاق على ارتفاع الكارت كله */
+#tunnelCard{display:flex;flex-direction:column;justify-content:space-between;align-self:stretch;gap:0!important}
+#tunnelCard .road-points{flex:1;align-content:center}
+#tunnelCard .road-total{flex:1;border-top:1px solid rgba(255,255,255,.35);align-content:center}
+/* خط أكبر لمستويات الخطورة */
+#sev .chip span{font-size:18px!important;font-weight:800!important}
+#sev .chip b{font-size:21px!important;font-weight:900!important}
+
+/* كارت مواقع تجمع المعدات: كلام مختصر وواضح يملأ الكارت */
+#eq{align-self:stretch;display:flex;flex-direction:column}
+#eq h3{font-size:21px!important;font-weight:800!important}
+#eq .lvl{flex:1;display:flex;flex-direction:column}
+#eq .lvl>.chip{flex:1}
+#eq .chip span,#eq .pbtn>span{font-size:18px!important;font-weight:800!important}
+#eq .chip b{font-size:22px!important;font-weight:900!important}
+#eq .pbtn{flex:1;margin-top:6px}

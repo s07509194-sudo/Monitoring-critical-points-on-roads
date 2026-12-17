@@ -6,7 +6,7 @@ main .right .panel,main .left .panel,main .bottom .panel{
 main .right .panel h3,main .left .panel h3,main .bottom .panel h3{color:#064f49}
 
 /* إطار زجاجي لامع لعناوين الرسوم البيانية */
-.panel:has(canvas) h3{
+.panel:has(canvas,#eqTable) h3{
   position:relative;overflow:hidden;isolation:isolate;
   width:fit-content;max-width:100%;padding:6px 16px!important;
   border-radius:12px;border:1px solid rgba(255,255,255,.9);
@@ -14,13 +14,13 @@ main .right .panel h3,main .left .panel h3,main .bottom .panel h3{color:#064f49}
   -webkit-backdrop-filter:blur(10px) saturate(150%);backdrop-filter:blur(10px) saturate(150%);
   box-shadow:0 4px 14px rgba(8,127,115,.18),0 0 0 1px rgba(8,127,115,.14),inset 0 1px 0 #fff;
 }
-.panel:has(canvas) h3::after{
+.panel:has(canvas,#eqTable) h3::after{
   content:"";position:absolute;top:0;bottom:0;left:-60%;width:40%;pointer-events:none;
   background:linear-gradient(100deg,transparent,rgba(255,255,255,.95),transparent);
   transform:skewX(-20deg);animation:titleShine 3.5s ease-in-out infinite;
 }
 @keyframes titleShine{0%{left:-60%}55%,100%{left:130%}}
-@media (prefers-reduced-motion:reduce){.panel:has(canvas) h3::after{animation:none;display:none}}
+@media (prefers-reduced-motion:reduce){.panel:has(canvas,#eqTable) h3::after{animation:none;display:none}}
 
 /* زر الرابط الزجاجي في الهيدر */
 header .header-link{text-decoration:none;color:#fff;font-size:13px;line-height:1.4;
@@ -30,3 +30,40 @@ header .header-link:hover{background:rgba(255,255,255,.3)}
 header a.header-reset.header-link{color:#fff!important;background:linear-gradient(135deg,rgba(255,255,255,.28),rgba(255,255,255,.06))!important;border:1px solid rgba(255,255,255,.65)!important}
 header a.header-reset.header-link:hover{background:rgba(255,255,255,.32)!important}
 header button.header-reset.header-icon{width:40px;height:40px;padding:0!important;border-radius:50%;display:inline-flex;align-items:center;justify-content:center}
+
+/* جدول معدات الطوارئ */
+#eqTable{overflow:auto;min-height:0;font-size:13.5px;color:#064e47}
+.em-kpi{display:flex;gap:8px;margin:6px 0}
+.em-kpi span{flex:1;text-align:center;border-radius:10px;background:rgba(255,255,255,.6)}
+.em-kpi b{font-size:24px;margin-inline-end:4px}
+.em-co{display:flex;gap:4px;margin-bottom:6px}
+.em-co button{flex:1;font:inherit;font-size:12px;cursor:pointer;color:inherit;border-radius:8px;padding:3px 2px;border:1px solid rgba(8,127,115,.3);background:rgba(255,255,255,.5)}
+.em-co button.on{background:#087f73;color:#fff}
+#eqTable table{width:100%;border-collapse:separate;border-spacing:2px;text-align:center}
+#eqTable th{font-weight:700;white-space:nowrap}
+#eqTable th small{display:block;font-size:11px;opacity:.7}
+#eqTable td{border-radius:5px;font-weight:700;padding:3px 2px}
+#eqTable .dim{opacity:.25}
+#eqTable .sumc{background:rgba(255,255,255,.7)}
+.sec-eq{font-size:11px;font-weight:700;text-align:left}
+/* تكبير خط معدات الطوارئ */
+#eqTable{font-size:13.5px}
+#eqTable .em-kpi b{font-size:24px}
+#eqTable .em-co button{font-size:12px;padding:5px 2px}
+#eqTable th small{font-size:11px}
+#eqTable td{padding:4px 2px}
+.sec-eq{font-size:13px}
+
+/* تبويبات وأيقونات الساعات والأيام */
+.weather-panel .weather-tab{font-size:16px;padding:8px 20px}
+.weather-panel .weather-hour{min-width:76px}
+.weather-panel .wh-time{font-size:13px}
+.weather-panel .wh-icon{font-size:34px}
+.weather-panel .wh-temp{font-size:17px}
+.weather-panel .wh-rain{font-size:11px}
+/* تكبير الرسوم والجدول */
+.panel:has(canvas,#eqTable){position:relative;transition:transform .25s}
+.zoom-btn{position:absolute!important;top:6px;left:6px;z-index:5;width:28px;height:28px;border-radius:8px;cursor:pointer;touch-action:manipulation;font-size:18px;line-height:1;color:#087f73;background:rgba(255,255,255,.75);border:1px solid rgba(8,127,115,.35)}
+.weather-panel .panel-heading{padding-left:36px}
+.zoom-host{position:relative;z-index:3000!important}
+.panel.zoomed{transform-origin:50% 50%!important;z-index:3000!important;background:#f2fbf8!important;box-shadow:0 0 0 100vmax rgba(0,40,36,.55)!important}
