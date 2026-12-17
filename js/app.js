@@ -320,14 +320,14 @@ function renderRoadCard(){
   const selected=[...selSec];
   const km=selected.length===SEC.length?roadKmTotal:selected.reduce((t,i)=>t+roadKmBySec[i],0);
   const roadCount=P.filter(p=>baseVis(p)&&nearAxialRoad(p)).length;
-  $('roadCard').innerHTML=`<div class="road-title"><span class="road-icon" aria-hidden="true"><i></i></span><div><h3>الطرق المحورية</h3></div></div><div class="road-points"><span class="points-icon" aria-hidden="true"><i></i></span><span class="road-count-label">إجمالي النقاط</span><b class="road-count-value">${roadCount}</b></div><div class="road-total"><span>إجمالي الطول</span><strong>${km.toFixed(2)} <small>كم</small></strong></div><div class="road-actions"><button id="all" type="button">إظهار الكل</button><button id="none" type="button">إخفاء الكل</button></div>`;
+  $('roadCard').innerHTML=`<div class="road-title"><span class="road-icon" aria-hidden="true"><i></i></span><div><h3>الطرق المحورية</h3></div></div><div class="road-points"><span class="road-count-label">إجمالي النقاط</span><b class="road-count-value">${roadCount}</b></div><div class="road-total"><span>إجمالي الطول</span><strong>${km.toFixed(2)} <small>كم</small></strong></div><div class="road-actions"><button id="all" type="button">إظهار الكل</button><button id="none" type="button">إخفاء الكل</button></div>`;
   $('roadCard').classList.toggle('active',roadMode);
   $('roadCard').onclick=()=>{if(roadMode){roadMode=false;resetDashboard();return}roadMode=true;insightFilter=null;update(true);setInsight('نقاط الطرق المحورية ضمن نطاق 70 مترًا',P.filter(vis));};
 }
 function renderTunnelCard(){
   const total=D.tunnels.features.length;
   const km=D.tunnels.features.reduce((t,f)=>t+tunnelLength(f),0)/1000;
-  $('tunnelCard').innerHTML=`<div class=\"road-title\"><span class=\"road-icon\" aria-hidden=\"true\"><i></i></span><div><h3>الأنفاق</h3></div></div><div class=\"road-points\"><span class=\"points-icon\" aria-hidden=\"true\"><i></i></span><span class=\"road-count-label\">إجمالي</span><b class=\"road-count-value\">${total}</b></div><div class=\"road-total\"><span>إجمالي الأطوال</span><strong>${km.toFixed(2)} <small>كم</small></strong></div>`;
+  $('tunnelCard').innerHTML=`<div class=\"road-title\"><span class=\"road-icon\" aria-hidden=\"true\"><i></i></span><div><h3>الأنفاق</h3></div></div><div class=\"road-points\"><span class=\"road-count-label\">إجمالي</span><b class=\"road-count-value\">${total}</b></div><div class=\"road-total\"><span>إجمالي الأطوال</span><strong>${km.toFixed(2)} <small>كم</small></strong></div>`;
   $('tunnelCard').classList.toggle('active',tunnelMode);
   $('tunnelCard').onclick=()=>{tunnelMode=!tunnelMode;roadMode=false;document.body.classList.toggle('tunnel-focus',tunnelMode);update(true)};
 }
@@ -414,7 +414,46 @@ function weatherCodeLabel(code){if(code===0)return 'صحو';if([1,2,3].includes(
 function weatherIcon(code){return code===0?'☀️':[1,2,3].includes(code)?'⛅':[61,63,65,80,81,82].includes(code)?'🌧️':[95,96,99].includes(code)?'⛈️':'☁️'}
 function weatherChartData(range){if(range==='daily'&&!WEATHER.daily)return null;if(range==='hourly'&&!WEATHER.hourly)return null;const d=range==='daily'?WEATHER.daily:WEATHER.hourly;return range==='daily'?{labels:d.time.map(x=>new Date(x).toLocaleDateString('ar-SA',{weekday:'short',day:'numeric'})),temp:d.temperature_2m_max.map((v,i)=>Math.round(v)),rain:d.precipitation_probability_max.map(v=>Math.round(v))}:{labels:d.time.map(x=>new Date(x).toLocaleTimeString('ar-SA',{hour:'numeric'})),temp:d.temperature_2m.map(v=>Math.round(v)),rain:d.precipitation_probability.map(v=>Math.round(v))}}
 function renderWeather(){const data=weatherChartData(WEATHER.range);if(!data)return;ch.c5.data.labels=data.labels;ch.c5.data.datasets[0].data=data.temp;ch.c5.data.datasets[1].data=data.rain;ch.c5.update();const i=0,cur=data.temp[i],rain=data.rain[i];$('weatherSummary').innerHTML=`<span class="weather-now">${weatherIcon(WEATHER.hourly?.weather_code?.[0]??0)} ${weatherCodeLabel(WEATHER.hourly?.weather_code?.[0]??0)}</span><b>${cur}°م</b><span>احتمال الهطول ${rain}%</span>`;const strip=$('weatherStrip');if(strip){const n=WEATHER.range==='daily'?7:8;strip.innerHTML=data.labels.slice(0,n).map((x,k)=>`<div class="weather-hour" title="${weatherCodeLabel(WEATHER.range==='daily'?WEATHER.daily.weather_code[k]:WEATHER.hourly.weather_code[k])}"><span class="wh-time">${x}</span><span class="wh-icon">${weatherIcon(WEATHER.range==='daily'?WEATHER.daily.weather_code[k]:WEATHER.hourly.weather_code[k])}</span><b class="wh-temp">${data.temp[k]}°</b><span class="wh-rain">${data.rain[k]}% هطول</span></div>`).join('')}$('weatherSource').textContent=`المصدر: Open‑Meteo · ${WEATHER.range==='hourly'?'توقعات كل ساعة':'توقعات يومية'} · آخر تحديث ${new Date().toLocaleTimeString('ar-SA',{hour:'2-digit',minute:'2-digit'})}`}
-async function loadWeather(){try{const u='https://api.open-meteo.com/v1/forecast?latitude='+WEATHER.lat+'&longitude='+WEATHER.lon+'&timezone=Asia%2FRiyadh&forecast_days=7&hourly=temperature_2m,precipitation_probability,weather_code&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code';const r=await fetch(u);if(!r.ok)throw Error('weather');const j=await r.json();WEATHER.hourly={time:j.hourly.time.slice(0,48),temperature_2m:j.hourly.temperature_2m.slice(0,48),precipitation_probability:j.hourly.precipitation_probability.slice(0,48),weather_code:j.hourly.weather_code.slice(0,48)};WEATHER.daily=j.daily;renderWeather()}catch(e){$('weatherSummary').innerHTML='<span class="weather-status">تعذر الاتصال بخدمة الطقس، ستظهر البيانات عند توفر الإنترنت.</span>';}}
+/* مصدر واحد (Open-Meteo): طلب واحد لكل المواقع + إعادة محاولة + نسخة محفوظة عند الانقطاع */
+const WX_KEY='wx-cache-v2',WX_POINTS=[['شمال المدينة',24.62,39.60],['غرب المدينة',24.47,39.45],['وسط المدينة',24.47,39.60],['شرق المدينة',24.47,39.75],['جنوب المدينة',24.32,39.60]];
+let wxBusy=false;
+const wxSleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function fetchWx(){
+  const u='https://api.open-meteo.com/v1/forecast?latitude='+WX_POINTS.map(x=>x[1]).join(',')+'&longitude='+WX_POINTS.map(x=>x[2]).join(',')+'&timezone=Asia%2FRiyadh&forecast_days=7&current=temperature_2m,precipitation&hourly=temperature_2m,precipitation_probability,weather_code&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code';
+  let lastErr;
+  for(let a=0;a<3;a++){
+    const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),15000);
+    try{
+      const r=await fetch(u,{signal:ctl.signal,cache:'no-store'});
+      if(!r.ok){let why='';try{why=(await r.json()).reason||''}catch(_){}const e=new Error('HTTP '+r.status+(why?' - '+why:''));e.status=r.status;throw e}
+      const j=await r.json(),arr=Array.isArray(j)?j:[j];
+      if(arr.length!==WX_POINTS.length||!arr.every(o=>o&&o.current&&o.hourly&&o.daily))throw new Error('استجابة غير مكتملة من الخدمة');
+      try{localStorage.setItem(WX_KEY,JSON.stringify({t:Date.now(),arr}))}catch(_){}
+      return {arr,cached:false};
+    }catch(e){lastErr=e;if(e.status===400)break;await wxSleep(1500*(a+1))}
+    finally{clearTimeout(tm)}
+  }
+  try{const c=JSON.parse(localStorage.getItem(WX_KEY)||'null');if(c&&Array.isArray(c.arr)&&c.arr.length===WX_POINTS.length)return {arr:c.arr,cached:true,t:c.t,err:lastErr}}catch(_){}
+  throw lastErr||new Error('تعذر جلب البيانات');
+}
+function applyWx(res){
+  const c=res.arr[2];            // وسط المدينة = موقع WEATHER
+  const t0=(c.current.time||'').slice(0,13),i0=Math.max(0,c.hourly.time.findIndex(t=>t.slice(0,13)>=t0)),s=a=>a.slice(i0,i0+48);
+  WEATHER.hourly={time:s(c.hourly.time),temperature_2m:s(c.hourly.temperature_2m),precipitation_probability:s(c.hourly.precipitation_probability),weather_code:s(c.hourly.weather_code)};
+  WEATHER.daily=c.daily;
+  renderWeather();
+  if(res.cached){const el=$('weatherSource');if(el)el.textContent+=` · ⚠ الخدمة لا تستجيب حاليًا، المعروض آخر قراءة محفوظة (${new Date(res.t).toLocaleString('ar-SA',{hour:'2-digit',minute:'2-digit',day:'numeric',month:'short'})})`}
+  weatherPoints.forEach(o=>{try{o.layer.remove()}catch(_){}});weatherPoints=[];
+  if(riskMap){weatherPoints=res.arr.map((o,k)=>({label:WX_POINTS[k][0],lat:WX_POINTS[k][1],lon:WX_POINTS[k][2],temp:Math.round(o.current.temperature_2m),rain:Number(o.current.precipitation||0)})).map(o=>({...o,layer:L.circleMarker([o.lat,o.lon],{radius:10}).addTo(riskMap)}));updateWeatherPoints()}
+}
+async function loadWeatherAll(){
+  if(wxBusy)return;wxBusy=true;
+  try{applyWx(await fetchWx())}
+  catch(e){console.error('weather',e);const el=$('weatherSummary');if(el&&!WEATHER.hourly)el.innerHTML=`<span class="weather-status">تعذر جلب بيانات الطقس (${(e&&e.message)||'خطأ غير معروف'}). ستتم إعادة المحاولة تلقائيًا.</span>`}
+  finally{wxBusy=false}
+}
+function loadWeather(){return loadWeatherAll()}
+function loadWeatherMap(){return Promise.resolve()}
 document.querySelectorAll('.weather-tab').forEach(b=>b.onclick=()=>{document.querySelectorAll('.weather-tab').forEach(x=>x.classList.toggle('active',x===b));WEATHER.range=b.dataset.range;renderWeather()});
 function riskColour(v){return v>=60?'#ff2d55':v>=30?'#ffc400':'#2ee59d'}
 function rainColour(mm){return mm>=10?'#ef233c':mm>=3?'#ffc400':'#2ee59d'}
@@ -423,8 +462,7 @@ function updateWeatherPoints(){weatherPoints.forEach(o=>{const mm=Number(o.rain|
 function updateRiskMap(){if(!riskMap)return;const values=SEC.map((_,s)=>{const a=P.filter(p=>p.s===s);return {hi:a.filter(p=>p.v===0).length,total:a.length,pct:a.length?Math.round(a.filter(p=>p.v===0).length/a.length*100):0}});riskLayers.forEach((l,i)=>{const v=values[i];l.setStyle({color:SEC[i].c,fillColor:'#fff',fillOpacity:selSec.has(i)?.08:.03,weight:selSec.has(i)?2.4:1.2});l.bindTooltip(`<span class="risk-tooltip">${SEC[i].n}</span>`,{sticky:true})});updateWeatherPoints()}
 function addBoundaryKey(){const key=L.control({position:'bottomright'});key.onAdd=()=>{const d=L.DomUtil.create('div','boundary-key');d.innerHTML='<strong>مستويات الخطورة (كمية الأمطار)</strong><span><i style="background:#2ee59d"></i> منخفض</span><span><i style="background:#ffc400"></i> متوسط</span><span><i style="background:#ef233c"></i> عالٍ</span><small>عند غياب القراءة يعتمد اللون على مستوى الخطورة</small>';L.DomEvent.disableClickPropagation(d);return d};key.addTo(riskMap)}
 function initRiskMap(){const el=$('riskMap');if(!el)return;riskMap=L.map(el,{zoomControl:false,attributionControl:true,scrollWheelZoom:true,dragging:true});L.control.zoom({position:'bottomleft'}).addTo(riskMap);L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:17,attribution:'© OpenStreetMap'}).addTo(riskMap);riskLayers=D.mun.features.map(f=>{const l=L.geoJSON(f);l.idx=SEC.findIndex(s=>s.n===f.properties.n);l.addTo(riskMap);return l});const all=L.featureGroup(riskLayers);riskMap.fitBounds(all.getBounds(),{padding:[18,18]});addBoundaryKey();updateRiskMap();setTimeout(()=>riskMap.invalidateSize(),250)}
-async function loadWeatherMap(){if(!riskMap)return;const coords=[['شمال المدينة',24.62,39.60],['غرب المدينة',24.47,39.45],['وسط المدينة',24.47,39.60],['شرق المدينة',24.47,39.75],['جنوب المدينة',24.32,39.60]];try{const rows=await Promise.all(coords.map(async ([label,lat,lon])=>{const u=`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&timezone=Asia%2FRiyadh&forecast_days=1&current=temperature_2m,precipitation`;const j=await fetch(u).then(r=>r.json());return {label,lat,lon,temp:Math.round(j.current.temperature_2m),rain:Number(j.current.precipitation||0)}}));weatherPoints=rows.map(o=>({...o,layer:L.circleMarker([o.lat,o.lon],{radius:10}).addTo(riskMap)}));updateWeatherPoints()}catch(e){weatherPoints=[]}}
-initRiskMap();loadWeather();loadWeatherMap();
+initRiskMap();loadWeatherAll();setInterval(loadWeatherAll,15*60*1000);window.addEventListener('online',loadWeatherAll);
 
 /* ---------- update ---------- */
 function update(fit){

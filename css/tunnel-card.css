@@ -16,12 +16,12 @@
 
 /* كارت مستوى الخطورة قبل الطرق المحورية وبنفس حجمه */
 .filters #roadCard,.filters #sev{order:0}
-.filters #sev{order:-1!important;width:295px!important;min-width:295px!important;flex:0 0 295px!important;align-self:stretch}
+.filters #sev{order:-1!important;width:272px!important;min-width:272px!important;flex:0 0 272px!important;align-self:stretch}
 .filters #sev h3{font-size:22px!important;font-weight:800!important}
 @media(max-width:1000px){.filters #sev{width:100%!important;min-width:0!important;flex:1 1 100%!important}}
 
 /* تصغير كارت الطرق المحورية */
-.filters #roadCard{width:295px;min-width:295px;flex:0 0 295px}
+.filters #roadCard{width:272px;min-width:272px;flex:0 0 272px}
 @media(max-width:1000px){.filters #roadCard{width:100%;min-width:0;flex:1 1 100%}}
 /* توزيع سطور كارت الأنفاق على ارتفاع الكارت كله */
 #tunnelCard{display:flex;flex-direction:column;justify-content:space-between;align-self:stretch;gap:0!important}
@@ -39,3 +39,36 @@
 #eq .chip span,#eq .pbtn>span{font-size:18px!important;font-weight:800!important}
 #eq .chip b{font-size:22px!important;font-weight:900!important}
 #eq .pbtn{flex:1;margin-top:6px}
+#sev .chip b{display:none!important}
+
+/* أزرار مستويات الخطورة: زجاج شفاف بنفس ألوان المستوى */
+#sev.panel .chip{
+  background:linear-gradient(145deg,color-mix(in srgb,var(--k) 42%,transparent),color-mix(in srgb,var(--k) 14%,transparent))!important;
+  -webkit-backdrop-filter:blur(10px) saturate(1.4);backdrop-filter:blur(10px) saturate(1.4);
+  border:1.5px solid color-mix(in srgb,var(--k) 78%,#fff)!important;
+  box-shadow:0 4px 14px color-mix(in srgb,var(--k) 35%,transparent),inset 0 1px 0 rgba(255,255,255,.55),inset 0 -8px 14px color-mix(in srgb,var(--k) 18%,transparent)!important;
+  opacity:1;overflow:hidden}
+#sev.panel .chip span,#sev.panel .chip .car{color:#fff!important;text-shadow:0 1px 3px rgba(0,0,0,.55)}
+#sev.panel .chip em{background:var(--k)!important;box-shadow:0 0 0 2px rgba(255,255,255,.75),0 0 10px var(--k)}
+#sev.panel .chip .car{background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.45)}
+#sev.panel .chip:hover{background:linear-gradient(145deg,color-mix(in srgb,var(--k) 55%,transparent),color-mix(in srgb,var(--k) 22%,transparent))!important}
+#sev.panel .chip.off{filter:grayscale(.7);opacity:.5}
+#sev .chip::before{display:none!important}
+
+/* كارت الطرق المحورية: بدون أيقونة النقطة */
+#roadCard .road-points{grid-template-columns:minmax(0,1fr) auto!important}
+#tunnelCard .road-points{grid-template-columns:minmax(0,1fr) auto!important}
+/* زر متابعة الحالة أكبر */
+header a.header-reset.header-link{font-size:17px!important;padding:12px 24px!important;font-weight:800!important}
+/* كارت مواقع تجمع المعدات: فريمات أصغر (إظهار المواقع + المقاول المسؤول) */
+#eq{justify-content:center!important;gap:8px!important}
+#eq .lvl{flex:0 0 auto!important}
+#eq .lvl>.chip{flex:0 0 auto!important;min-height:0!important;padding:5px 10px!important;border-radius:12px!important}
+#eq .chip span{font-size:15px!important}
+#eq .chip b{font-size:17px!important}
+#eq .pbtn{flex:0 0 auto!important;margin-top:0!important;padding:5px 12px!important;border-radius:12px!important}
+#eq .pbtn>span{font-size:15px!important}
+/* كارت مواقع تجمع المعدات: العنوان في الأعلى ومسافات متساوية بينه وبين العناصر التي تحته */
+#eq{justify-content:space-between!important;gap:10px!important;padding-top:12px!important;padding-bottom:12px!important}
+#eq h3{margin:0!important}
+#eq .lvl{position:relative}
