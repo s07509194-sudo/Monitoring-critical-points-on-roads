@@ -1,4 +1,4 @@
-import {renderEquipment,renderTunnels,zoneTotals,setCompany,getCompany} from './equipment.js';
+import {renderEquipment,renderTunnels,renderTunnelEquipment,zoneTotals,setCompany,getCompany} from './equipment.js';
 import {openLightbox} from './lightbox.js';
 // تحميل البيانات من مجلد data (يحتاج تشغيل المشروع عبر Live Server)
 const [meta,pts,mun,roadsGj,PR,CON,rainTrapsGj,wadiNetworkGj,tunnelsGj,tunnelDetails,PD,REPD]=await Promise.all(
@@ -24,7 +24,7 @@ const CO=[{n:'نقاط شركة النعيم',k:'شركة النعيم للمق�
 const selCo=new Set(CO.map((_,i)=>i));
 const coOf=p=>CO.findIndex(c=>c.k===((PD[p.o]||{})['المسؤ_الاول']||'').trim());
 let roadMode=false;
-let tunnelMode=false,selTunnel=null; // selTunnel: فهرس النفق المختار (الفهرس = _id-1)
+let tunnelMode=false,selTunnel=null,tunnelCompanyMode=false; // selTunnel: فهرس النفق المختار (الفهرس = _id-1)
 // مواقع تمركز المعدات المقترحة أثناء الحالة المطرية (data/proposals.json)
 const PROP={n:'مواقع تجمع المعدات',c:'#a855f7'};let showProp=true;
 const selMat=[0,1,2].map(()=>new Set(SEC.map((_,i)=>i)));   // لكل مستوى خطورة: القطاعات المحددة
@@ -313,21 +313,21 @@ function pickCo(i){
   else{selCo.clear();selCo.add(i);setCompany(CO[i].eq);closeSupportLayers()}
   update(true);
 }
-// الأمانة: تفلتر جدول المعدات فقط ولا تغيّر النقاط؛ الضغط عليها ثانية يعيد الجدول لشركة النقاط المختارة (أو الكل)
-function pickAmana(){
-  if(getCompany()==='الأمانة')setCompany(selCo.size===1?CO[[...selCo][0]].eq:'الكل');
-  else setCompany('الأمانة');
+// شركة رايات: لا يعمل الزر إلا داخل وضع الأنفاق، ويبدّل جدول المعدات إلى ملخص أنفاق رايات.
+function pickRayat(){
+  if(!tunnelMode)return;
+  tunnelCompanyMode=!tunnelCompanyMode;
   update(false);
 }
 function renderSeverityBar(F){
   // الأعداد تحسب بدون فلتر الشركة نفسه حتى لا تصبح الخانة الأخرى صفرًا عند اختيار شركة
   const base=(tunnelMode||repOnly)?[]:P.filter(p=>selSec.has(p.s)&&selSev.has(p.v)&&selMat[p.v].has(p.s)&&selCat.has(p.c)&&(!roadMode||nearAxialRoad(p)));
-  const amana=base.filter(p=>/الامانة|الأمانة/.test((PD[p.o]||{})['المسؤل_الثانى']||'')).length;
+  const rayat=tunnelDetails.filter(d=>/رايات/i.test(String(d.company||''))).length;
   $('severityBar').innerHTML=CO.map((c,i)=>`<button class="sev-btn co-btn ${selCo.has(i)?'active':''}" data-co="${i}" style="--k:${c.c}"><i class="dot"></i><span>${c.n}</span><b class="count">${base.filter(p=>coOf(p)===i).length}</b></button>`).join('')
-   +`<button class="sev-btn co-btn amana ${getCompany()==='الأمانة'?'active':''}" type="button" title="يفلتر جدول المعدات فقط" style="--k:#c4b5fd"><i class="dot"></i><span>الأمانة</span><b class="count">${amana}</b></button>`
+   +`<button class="sev-btn co-btn rayat ${tunnelCompanyMode?'active':''}" type="button" ${tunnelMode?'':'disabled'} title="${tunnelMode?'عرض معدات أنفاق شركة رايات':'فعّل كارت الأنفاق أولًا'}" style="--k:#f97316"><i class="dot"></i><span>(شركة رايات)</span><b class="count">${tunnelMode?rayat:0}</b></button>`
    +`<button class="sev-reset">الكل</button>`;
   document.querySelectorAll('.co-btn[data-co]').forEach(b=>b.onclick=()=>pickCo(+b.dataset.co));
-  document.querySelector('.co-btn.amana').onclick=pickAmana;
+  document.querySelector('.co-btn.rayat').onclick=pickRayat;
   document.querySelector('.sev-reset').onclick=()=>{CO.forEach((_,i)=>selCo.add(i));setCompany('الكل');update(true)};
 }
 function chartRows(kind, index, dataset){
@@ -384,7 +384,7 @@ function resetDashboard(){
   exitRepOnly();
   SEC.forEach((_,i)=>{selSec.add(i);selEq.add(i);selMat.forEach(m=>m.add(i))});
   SEV.forEach((_,i)=>selSev.add(i));D.cats.forEach((_,i)=>selCat.add(i));
-  showProp=true;propAutoOff=false;showReports=false;repFocus=null;roadMode=false;tunnelMode=false;selTunnel=null;styleTunnels();rainTrapsAutoOff=false;document.body.classList.remove('tunnel-focus');insightFilter=null;update(true);setInsight('تفاصيل البيانات المرتبطة',P.filter(vis));
+  showProp=true;propAutoOff=false;showReports=false;repFocus=null;roadMode=false;tunnelMode=false;selTunnel=null;tunnelCompanyMode=false;styleTunnels();rainTrapsAutoOff=false;document.body.classList.remove('tunnel-focus');insightFilter=null;update(true);setInsight('تفاصيل البيانات المرتبطة',P.filter(vis));
 }
 function renderRoadCard(){
   const selected=[...selSec];
@@ -399,7 +399,7 @@ function renderTunnelCard(){
   const km=D.tunnels.features.reduce((t,f)=>t+tunnelLength(f),0)/1000;
   $('tunnelCard').innerHTML=`<div class=\"road-title\"><span class=\"road-icon\" aria-hidden=\"true\"><i></i></span><div><h3>الأنفاق</h3></div></div><div class=\"road-points\"><span class=\"road-count-label\">العدد</span><b class=\"road-count-value\">${total}</b></div><div class=\"road-total\"><span>الطول</span><strong>${km.toFixed(2)} <small>كم</small></strong></div>`;
   $('tunnelCard').classList.toggle('active',tunnelMode);
-  $('tunnelCard').onclick=()=>{exitRepOnly();tunnelMode=!tunnelMode;selTunnel=null;styleTunnels();roadMode=false;document.body.classList.toggle('tunnel-focus',tunnelMode);update(true)};
+  $('tunnelCard').onclick=()=>{exitRepOnly();tunnelMode=!tunnelMode;selTunnel=null;tunnelCompanyMode=false;styleTunnels();roadMode=false;document.body.classList.toggle('tunnel-focus',tunnelMode);update(true)};
 }
 document.getElementById('resetHeader').onclick=resetDashboard;
 
@@ -560,7 +560,8 @@ function renderEqPanel(){
   if(tunnelMode){
     if(h)h.textContent='بيانات الأنفاق';
     const items=tunnelDetails.map((d,i)=>{const f=D.tunnels.features.find(x=>x.properties._id===i+1);return {...d,code:f?tunnelCode(f):''}});
-    renderTunnels(items,selTunnel,{onSelect:i=>selectTunnel(i,false),onBack:()=>{selTunnel=null;styleTunnels();update(true)}});
+    if(tunnelCompanyMode)renderTunnelEquipment(items);
+    else renderTunnels(items,selTunnel,{onSelect:i=>selectTunnel(i,false),onBack:()=>{selTunnel=null;styleTunnels();update(true)}});
   }else{
     if(h)h.textContent='معدات الطوارئ';
     renderEquipment(selSec,()=>update(false));

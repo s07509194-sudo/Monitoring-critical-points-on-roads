@@ -124,6 +124,7 @@ header.panel{--tint:rgba(20,4,36,.55)}
 @keyframes sheen{0%,55%{transform:translateX(-120%)}75%,100%{transform:translateX(120%)}}
 @keyframes pop{from{opacity:0;transform:translateY(-8px) scaleY(.9)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){*,*:before{animation:none!important;transition:none!important}}
+.severity-bar .co-btn.rayat:disabled{cursor:not-allowed;opacity:.38;filter:grayscale(.7);box-shadow:none;transform:none}
 
 /* مقياس العرض الافتراضي: يحافظ على مساحة قريبة من عرض المتصفح 67% مع بقاء المتصفح على 100% */
 @media(min-width:1001px){html{zoom:.67}body{width:100%;min-height:100vh;overflow-x:hidden}}

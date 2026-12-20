@@ -1,6 +1,5 @@
-// معدات الطوارئ حسب ملف «توزيع المعدات بعد التوزيع». ترتيب القيم بترتيب القطاعات: أحد (شمال)، العقيق (غرب)، قباء (جنوب)، العوالي (شرق)
-// معدات منطقة الحرم موزعة على القطاعات الأربعة بالتناسب مع توزيع نفس المعدة عليها
-const ZONES=['أحد','العقيق','قباء','العوالي'], SIDE=['شمال','غرب','جنوب','شرق'], MEN='عمال';
+// معدات الطوارئ حسب القطاعات الاتجاهية الأربعة: شمال، غرب، جنوب، شرق.
+const ZONES=['شمال','غرب','جنوب','شرق'], SIDE=ZONES, MEN='عمال';
 const BY_CO={
   'شركة النعيم':[
     ['وايت تسليك',[3,2,1,1]],
@@ -59,9 +58,20 @@ export function renderEquipment(sel,onChange){
   const cell=(n,z,max)=>`<td class="${selected.has(z)?'':'dim'}" style="background:rgba(8,127,115,${(.06+.5*n/max).toFixed(2)})">${n}</td>`;
   box.innerHTML=`<div class="em-kpi"><span style="--k:#087f73"><b>${sum(eq.map(x=>pick(x[1])))}</b><em>معدة</em></span><span style="--k:#4f46e5"><b>${sum(men.map(x=>pick(x[1])))}</b><em>عامل</em></span></div>
   <div class="em-co">${['الكل',...Object.keys(BY_CO)].map(c=>`<button class="${c===company?'on':''}" data-c="${c}" style="--k:${CO_COLOR[c]||'#087f73'}">${c}</button>`).join('')}</div>
-  <table><tr><th>المعدة</th>${ZONES.map((n,z)=>`<th class="${selected.has(z)?'':'dim'}">${n}<small>${SIDE[z]}</small></th>`).join('')}<th>الإجمالي</th></tr>
+  <table><tr><th>المعدة</th>${ZONES.map((n,z)=>`<th class="${selected.has(z)?'':'dim'}">${n}</th>`).join('')}<th>الإجمالي</th></tr>
   ${r.map(([t,v])=>`<tr><th>${t}</th>${v.map((n,z)=>cell(n,z,Math.max(...v,1))).join('')}<td class="sumc">${pick(v)}</td></tr>`).join('')}</table>`;
   box.querySelectorAll('button').forEach(b=>b.onclick=()=>{company=b.dataset.c;onChange()});
+}
+
+// عرض معدات الأنفاق التابعة لشركة رايات عند تفعيل زرها من شريط الشركات.
+export function renderTunnelEquipment(items){
+  const box=document.getElementById('eqTable');
+  const rows=items.filter(d=>/رايات/i.test(String(d.company||'')));
+  const n=v=>Number(v)||0, total=k=>rows.reduce((t,d)=>t+n(d[k]),0);
+  box.innerHTML=`<div class="em-kpi"><span style="--k:#ea580c"><b>${rows.length}</b><em>نفق رايات</em></span><span style="--k:#7c3aed"><b>${total('totalEquipment')}</b><em>إجمالي المعدات</em></span></div>
+  <table class="tn-table rayat-table"><tr><th>النفق</th><th>مضخات</th><th>مولدات</th><th>وايت شفط</th><th>إجمالي المعدات</th></tr>
+  ${rows.map(d=>`<tr><th class="tn">${tShort(d.name)}</th><td>${n(d.pumps)}</td><td>${n(d.generators)}</td><td>${n(d.vacuumTrucks)}</td><td>${n(d.totalEquipment)}</td></tr>`).join('')}
+  <tr class="rayat-total"><th>الإجمالي</th><td>${total('pumps')}</td><td>${total('generators')}</td><td>${total('vacuumTrucks')}</td><td>${total('totalEquipment')}</td></tr></table>`;
 }
 
 // ---------- وضع الأنفاق: الجدول يتحول لعرض بيانات الأنفاق وتفاصيل النفق المختار ----------
