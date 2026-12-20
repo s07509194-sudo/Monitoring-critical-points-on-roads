@@ -1,17 +1,30 @@
-import {renderEquipment,zoneTotals} from './equipment.js';
+import {renderEquipment,renderTunnels,zoneTotals,setCompany,getCompany} from './equipment.js';
+import {openLightbox} from './lightbox.js';
 // تحميل البيانات من مجلد data (يحتاج تشغيل المشروع عبر Live Server)
-const [meta,pts,mun,roadsGj,PR,CON,rainTrapsGj,wadiNetworkGj,tunnelsGj,tunnelDetails,PD]=await Promise.all(
-  ['data/meta.json','data/points.json','data/municipality.geojson','data/roads.geojson','data/proposals.json','data/contractors.json','data/rain-traps/rain-traps.geojson','data/wadi-network/wadi-network.geojson','data/tunnels.geojson','data/tunnel-details.json','data/point-details.json'].map(u=>fetch(u).then(r=>r.json())));
+const [meta,pts,mun,roadsGj,PR,CON,rainTrapsGj,wadiNetworkGj,tunnelsGj,tunnelDetails,PD,REPD]=await Promise.all(
+  ['data/meta.json','data/points.json','data/municipality.geojson','data/roads.geojson','data/proposals.json','data/contractors.json','data/rain-traps/rain-traps.geojson','data/wadi-network/wadi-network.geojson','data/tunnels.geojson','data/tunnel-details.json','data/point-details.json','data/reports.json'].map(u=>fetch(u).then(r=>r.json())));
 const D={sectors:meta.sectors,cats:meta.cats,pts,mun,roads:roadsGj,rainTraps:rainTrapsGj,wadiNetwork:wadiNetworkGj,tunnels:tunnelsGj};
 const SEV=[{n:'عالية الخطورة',c:'#ff2d55'},{n:'متوسطة الخطورة',c:'#ffc400'},{n:'منخفضة الخطورة',c:'#2ee59d'}];
 const SEC=D.sectors, P=D.pts;
+// البلاغات (data/reports.json من ملف البلاغات.xlsx): s=القطاع بنفس ترتيب SEC، c=فهرس «التصنيف التخصصي» في REPCLS
+const REP=REPD.rows, REPCLS=REPD.classes, REP_C='#9370db';
+const REP_BY_SEC=SEC.map((_,s)=>REP.filter(r=>r.s===s).length);
+let showReports=false;      // مخفية افتراضيًا، وتظهر بزر «البلاغات» في كارت مواقع تجمع المعدات
+let repOnly=false;           // وضع «البلاغات فقط»: كل الطبقات والنقاط الأخرى مفصولة حتى يُضغط الزر مرة ثانية
+let repFocus=null,repPrev=false; // تركيز على تصنيف بلاغات من الرسم البياني (وحالة الزر قبله)
+function exitRepOnly(){if(!repOnly)return;repOnly=false;showReports=false;repFocus=null;document.body.classList.remove('reports-only')}
+const repVis=r=>selSec.has(r.s)&&(repFocus==null||r.c===repFocus);
 // ترتيب العرض من اليمين إلى اليسار: شمال، جنوب، شرق، غرب، مع بقاء فهارس البيانات كما هي
 const CARD_ORDER=[0,2,3,1];
 const selSec=new Set(SEC.map((_,i)=>i)), selSev=new Set([0,1,2]);
 const selCat=new Set(D.cats.map((_,i)=>i));
 let insightFilter=null;
+// فلتر الشركة المسؤولة (حقل «المسؤ_الاول» في ملف النقاط الحرجة)
+const CO=[{n:'نقاط شركة النعيم',k:'شركة النعيم للمقاولات',eq:'شركة النعيم',c:'#ffd166'},{n:'نقاط شركة شبه الجزيرة',k:'شركة شبه الجزيرة للمقاولات',eq:'شركة شبه الجزيرة',c:'#7dd3fc'}];
+const selCo=new Set(CO.map((_,i)=>i));
+const coOf=p=>CO.findIndex(c=>c.k===((PD[p.o]||{})['المسؤ_الاول']||'').trim());
 let roadMode=false;
-let tunnelMode=false;
+let tunnelMode=false,selTunnel=null; // selTunnel: فهرس النفق المختار (الفهرس = _id-1)
 // مواقع تمركز المعدات المقترحة أثناء الحالة المطرية (data/proposals.json)
 const PROP={n:'مواقع تجمع المعدات',c:'#a855f7'};let showProp=true;
 const selMat=[0,1,2].map(()=>new Set(SEC.map((_,i)=>i)));   // لكل مستوى خطورة: القطاعات المحددة
@@ -29,7 +42,7 @@ function pointToSegmentMeters(p,a,b){
   return Math.hypot(px-(ax+t*dx),py-(ay+t*dy));
 }
 const nearAxialRoad=p=>roadSegments.some(([a,b])=>pointToSegmentMeters(p,a,b)<=70);
-const baseVis=p=>selSec.has(p.s)&&selSev.has(p.v)&&selMat[p.v].has(p.s)&&selCat.has(p.c);
+const baseVis=p=>selSec.has(p.s)&&selSev.has(p.v)&&selMat[p.v].has(p.s)&&selCat.has(p.c)&&(coOf(p)<0||selCo.has(coOf(p)));
 const vis=p=>baseVis(p)&&(!roadMode||nearAxialRoad(p));
 const tunnelName=f=>f.properties?.ASSET_NAME||`نفق ${f.properties?._id||''}`;
 const tunnelCode=f=>f.properties?.SYSTEM_COD||'—';
@@ -60,7 +73,7 @@ const roadKmTotal=448.72;
 const map=L.map('map',{preferCanvas:true,zoomControl:true});
 // لتغيير الخلفية: استبدل رابط الصور الفضائية أدناه برابط خريطة أخرى
 const sat=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Esri World Imagery'}).addTo(map);
-const lbl=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,opacity:.85}).addTo(map);
+const lbl=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,opacity:.85});
 const osm=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'});
 const secLayers=D.mun.features.map(f=>{
   const i=SEC.findIndex(s=>s.n==f.properties.n);
@@ -84,6 +97,7 @@ function flash(i){
 const roads=L.geoJSON(D.roads,{style:{color:'#fff',weight:2,opacity:.75},onEachFeature:(f,l)=>l.bindTooltip(f.properties.n||'')}).addTo(map);
 const ptLayer=L.layerGroup().addTo(map);
 const propLayer=L.layerGroup().addTo(map);
+const reportLayer=L.layerGroup(); // لا تُضاف للخريطة إلا بعد الضغط على زر «البلاغات»
 const cv=L.canvas({padding:.5});
 const rainTrapsRaw=L.geoJSON(D.rainTraps,{pointToLayer:(f,latlng)=>L.circleMarker(latlng,{renderer:cv,radius:5.5,color:'#fff',weight:1.6,opacity:.95,fillColor:'#8fe9cf',fillOpacity:.72}),onEachFeature:(f,l)=>l.bindPopup(`<b>مصيدة تصريف مياه الأمطار</b><br>${f.properties.name||'موقع مصيدة'}`)});
 // المصائد (6479 موقعًا) تُعرض كتجمعات: تتجمع عند الابتعاد (zoom out) وتتفكك إلى نقاط منفردة عند الاقتراب (zoom in)
@@ -91,7 +105,17 @@ const trapClusterIcon=c=>{const n=c.getChildCount(),sz=n<100?'s':n<1000?'m':'l',
   return L.divIcon({html:`<div class=\"trap-cluster trap-${sz}\"><span>${n.toLocaleString('en-US')}</span></div>`,className:'trap-cluster-wrap',iconSize:[px,px]})};
 const rainTraps=L.markerClusterGroup({iconCreateFunction:trapClusterIcon,maxClusterRadius:60,disableClusteringAtZoom:17,spiderfyOnMaxZoom:true,showCoverageOnHover:false,zoomToBoundsOnClick:true,chunkedLoading:true,removeOutsideVisibleBounds:true});
 rainTraps.addLayer(rainTrapsRaw);rainTraps.addTo(map);
-map.on('overlayadd',e=>{if(e.layer===rainTraps)rainTrapsAutoOff=false});
+// طبقتا «مواقع تجمع المعدات» و«مصائد التصريف» تفتحان مع الخريطة، وتُغلقان تلقائيًا عند التعامل مع النقاط الحرجة،
+// وتعودان بإعادة التهيئة أو بتشغيلهما يدويًا من قائمة الطبقات
+let layerSync=false,propAutoOff=false;
+map.on('overlayadd',e=>{if(layerSync)return;if(e.layer===rainTraps)rainTrapsAutoOff=false;if(e.layer===propLayer)propAutoOff=false});
+map.on('overlayremove',e=>{if(layerSync)return;if(e.layer===rainTraps&&!roadMode&&!tunnelMode)rainTrapsAutoOff=true;if(e.layer===propLayer)propAutoOff=true});
+// ربط قائمة الطبقات بزر «البلاغات»: تشغيلها/إيقافها من القائمة يغيّر حالة الزر والعكس
+let repSync=false;
+map.on('overlayadd',e=>{if(repSync||e.layer!==reportLayer)return;showReports=true;update(true)});
+map.on('overlayremove',e=>{if(repSync||e.layer!==reportLayer)return;exitRepOnly();showReports=false;repFocus=null;update(false)});
+function syncReportLayer(on){repSync=true;try{if(on&&!map.hasLayer(reportLayer))map.addLayer(reportLayer);else if(!on&&map.hasLayer(reportLayer))map.removeLayer(reportLayer)}finally{repSync=false}}
+function syncPropLayer(){layerSync=true;try{const off=propAutoOff||repOnly;if(!off&&!map.hasLayer(propLayer))map.addLayer(propLayer);else if(off&&map.hasLayer(propLayer))map.removeLayer(propLayer)}finally{layerSync=false}}
 // عند تفعيل الطرق المحورية تُفصل المصائد وتُقفل من قائمة الطبقات، وعند إلغاء التفعيل ترجع لحالتها السابقة
 let rtRestore=false,prevRoadMode=false,rainTrapsAutoOff=false;
 function syncRainTraps(){
@@ -101,19 +125,29 @@ function syncRainTraps(){
 }
 // عند اختيار نطاق من الكروت الأربعة تُغلق المصائد تلقائيًا، ويمكن تشغيلها يدويًا من مفتاح الطبقات.
 function disableRainTrapsForSector(){rainTrapsAutoOff=true;if(map.hasLayer(rainTraps))map.removeLayer(rainTraps)}
+// أي تعامل مع النقاط الحرجة: إغلاق طبقة المعدات والمصائد (دون إعادة رسم حتى لا تُغلق النوافذ المفتوحة)
+function closeSupportLayers(){propAutoOff=true;syncPropLayer();disableRainTrapsForSector()}
 map.createPane('wadiPane');map.getPane('wadiPane').style.zIndex=350;
 const wadiNetwork=L.geoJSON(D.wadiNetwork,{pane:'wadiPane',renderer:L.canvas({pane:'wadiPane',padding:.5}),style:{color:'#4cc9f0',weight:1,opacity:.9,fillColor:'#2a9df4',fillOpacity:.38},onEachFeature:(f,l)=>l.bindTooltip(`مجرى وادي${f.properties.area?` – مساحة ${f.properties.area.toLocaleString('en-US')} م²`:''}`,{sticky:true})}).addTo(map);
 const tunnels=L.geoJSON(D.tunnels,{interactive:true,style:{color:'#ff7a00',weight:9,opacity:.98},onEachFeature:(f,l)=>{
   l.bindTooltip(tunnelName(f),{sticky:true,direction:'top',className:'tunnel-tooltip'});
-  l.on('click',e=>{l.bringToFront();l.setStyle({color:'#8eeb4f',weight:11,opacity:1});L.popup({maxWidth:560,minWidth:390,autoPan:true}).setLatLng(e.latlng).setContent(tunnelPopupHtml(f)).openOn(map)});
+  l.on('click',e=>{if(tunnelMode)selectTunnel((f.properties._id||1)-1,true);else{l.bringToFront();l.setStyle({color:'#8eeb4f',weight:11,opacity:1})}L.popup({maxWidth:560,minWidth:390,autoPan:true}).setLatLng(e.latlng).setContent(tunnelPopupHtml(f)).openOn(map)});
 }});
+const tunnelLayerById={};tunnels.eachLayer(l=>{tunnelLayerById[(l.feature.properties._id||1)-1]=l});
+function styleTunnels(){Object.entries(tunnelLayerById).forEach(([i,l])=>{const on=selTunnel!=null&&+i===selTunnel;l.setStyle(on?{color:'#8eeb4f',weight:11,opacity:1}:{color:'#ff7a00',weight:9,opacity:.98});if(on)l.bringToFront()})}
+// اختيار نفق (من الخريطة أو من الجدول): يتحول جدول المعدات لبيانات النفق ويُحدَّث الرسم
+function selectTunnel(i,fromMap){
+  selTunnel=i;styleTunnels();
+  const l=tunnelLayerById[i];if(!fromMap&&l)map.fitBounds(l.getBounds(),{padding:[70,70],maxZoom:16});
+  update(false);
+}
 // احتياطي للنقر على خطوط Canvas: يحدد أقرب نفق ضمن 24 بكسل ويفتح تفاصيله.
 const pointSegmentDistance=(p,a,b)=>{const dx=b.x-a.x,dy=b.y-a.y,t=Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.y-a.y)*dy)/(dx*dx+dy*dy||1)));return Math.hypot(p.x-(a.x+t*dx),p.y-(a.y+t*dy))};
 map.on('click',e=>{if(!tunnelMode)return;const p=map.latLngToContainerPoint(e.latlng);let best=null;
   tunnels.eachLayer((l,i)=>{const f=l.feature||D.tunnels.features[i],ll=l.getLatLngs(),parts=Array.isArray(ll[0])?ll:[ll];parts.forEach(part=>{for(let j=1;j<part.length;j++){const a=map.latLngToContainerPoint(part[j-1]),b=map.latLngToContainerPoint(part[j]),d=pointSegmentDistance(p,a,b);if(!best||d<best.d)best={d,f,l}}})});
-  if(best&&best.d<=24){best.l.bringToFront();best.l.setStyle({color:'#8eeb4f',weight:11,opacity:1});L.popup({maxWidth:560,minWidth:390,autoPan:true}).setLatLng(e.latlng).setContent(tunnelPopupHtml(best.f)).openOn(map)}
+  if(best&&best.d<=24){if(tunnelMode)selectTunnel((best.f.properties._id||1)-1,true);else{best.l.bringToFront();best.l.setStyle({color:'#8eeb4f',weight:11,opacity:1})}L.popup({maxWidth:560,minWidth:390,autoPan:true}).setLatLng(e.latlng).setContent(tunnelPopupHtml(best.f)).openOn(map)}
 });
-L.control.layers({'صور فضائية (Esri)':sat,'خريطة شوارع':osm},{'الطرق المحورية':roads,'الأنفاق':tunnels,'شبكة الأودية':wadiNetwork,'مصائد تصريف مياه الأمطار':rainTraps,'أسماء المواقع':lbl},{collapsed:true,position:'topright'}).addTo(map);
+L.control.layers({'صور فضائية (Esri)':sat,'خريطة شوارع':osm},{'الطرق المحورية':roads,'الأنفاق':tunnels,'شبكة الأودية':wadiNetwork,'مصائد تصريف مياه الأمطار':rainTraps,'مواقع تجمع المعدات':propLayer,'البلاغات':reportLayer},{collapsed:true,position:'topright'}).addTo(map);
 map.setView([24.47,39.6],11);
 
 
@@ -132,8 +166,10 @@ Chart.register({id:'glow',beforeDatasetDraw(c){c.ctx.save();c.ctx.shadowColor='r
 // وسيلة الإيضاح بألوان صافية (بدل التدرج)
 // اختيار مستوى خطورة بشكل حصري: الضغط على مستوى يُظهره وحده ويُغلق الباقي، والضغط عليه مرة ثانية وهو المنفرد يعيد إظهار الكل
 function pickSev(v){
+  exitRepOnly();
+  if(tunnelMode)return;
   if(selSev.size===1&&selSev.has(v))SEV.forEach((_,i)=>selSev.add(i));
-  else{selSev.clear();selSev.add(v)}
+  else{selSev.clear();selSev.add(v);closeSupportLayers()}
   update(true);
 }
 const lgd=(cols,byDataset,sevMode)=>({position:'bottom',rtl:true,textDirection:'rtl',...(sevMode?{onClick:(_e,it)=>pickSev(byDataset?it.datasetIndex:it.index)}:{}),labels:{color:'#15534d',boxWidth:14,boxHeight:14,font:{size:14,weight:'800'},generateLabels:ch=>(byDataset?ch.data.datasets:ch.data.labels).map((x,i)=>({text:byDataset?x.label:x,fontColor:'#15534d',fillStyle:cols[i],strokeStyle:'#15534d',lineWidth:1.5,hidden:sevMode?!selSev.has(i):byDataset?!ch.isDatasetVisible(i):!ch.getDataVisibility(i),index:i,datasetIndex:i}))}});
@@ -142,6 +178,9 @@ const REPORTC=['#22d3ee','#ff6ad5','#5b8cff','#c44ad9']; // شمال، غرب، 
 const EQUIP=['عدد الأفراد','الدعم','مضخة','وايت','شيول','قلاب'], EQUIPN=[104,63,18,27,13,34], EQUIPC=['#7c3aed','#e85d9e','#6c63ff','#00b8d9','#ffb000','#ef6c8f'];
 const EQUIP_BY_SEC=[[22,14,18,27,13,34],[35,20,12,21,9,26],[18,11,24,31,16,38],[29,18,15,19,12,29]];
 const PROBLEM_LABELS=D.cats.filter(x=>x!=='توجد مناهل تصريف'), PROBLEMC=CATC.slice(0,5);
+// أنواع المشكلات المرصودة = أنواع النقاط الحرجة + «التصنيف التخصصي» للبلاغات (بنفسجي)
+const ALL_PROBLEMS=PROBLEM_LABELS.concat(REPCLS), ALL_PROBLEMC=PROBLEMC.concat(REPCLS.map(()=>REP_C));
+const wrapLbl=t=>{if(t.length<=24)return t;const out=[];let cur='';t.split(' ').forEach(w=>{if(cur&&(cur+' '+w).length>20){out.push(cur);cur=w}else cur=cur?cur+' '+w:w});if(cur)out.push(cur);return out};
 const SECC=SEC.map(s=>s.c), SEVC=SEV.map(s=>s.c);
 
 /* ---------- charts ---------- */
@@ -218,7 +257,7 @@ Chart.register({
       const hv=showSeg;
       const numTxt=Math.round(st.tot).toLocaleString('en-US');
       const sub=hv?chart.data.labels[cIdx]:opt.title;
-      const pct=share?'':cm?(hv&&opt.base?Math.round(vals[cIdx]/opt.base*100)+'% من الكل':''):hv&&total?Math.round(vals[cIdx]/total*100)+'%':'';
+      const pct=share?(cm&&hv?opt.shares[cIdx]+'% من الكل':''):cm?(hv&&opt.base?Math.round(vals[cIdx]/opt.base*100)+'% من الكل':''):hv&&total?Math.round(vals[cIdx]/total*100)+'%':'';
       ctx.textAlign='center';ctx.textBaseline='middle';
       ctx.font=`900 ${Math.round(Math.min(rin*.62,R*.4))}px Tajawal,Tahoma,sans-serif`;
       ctx.fillStyle='#064f49';
@@ -252,9 +291,9 @@ Chart.register({id:'zoomFix',beforeEvent(chart,args){
 const smallBar=c=>c.dataset.data[c.dataIndex]<((c.chart.scales.x&&c.chart.scales.x.max)||1)*.14;
 const mk=(id,cfg)=>new Chart($(id),cfg);
 const ch={
- c1:mk('c1',{type:'doughnut',data:{labels:SEV.map(s=>s.n),datasets:[{data:[],backgroundColor:gl(SEVC,'d'),...edge}]},options:{cutout:'55%',layout:{padding:6},animation:{duration:1300,easing:'easeOutCubic',animateRotate:true,animateScale:true},plugins:{proDonut:{enabled:true,title:'نسبة المستوى',colors:SEVC,defaultIndex:0},legend:lgd(SEVC,false,true),tooltip:tip}}}),
+ c1:mk('c1',{type:'doughnut',data:{labels:SEV.map(s=>s.n),datasets:[{data:[],backgroundColor:gl(SEVC,'d'),...edge}]},options:{cutout:'55%',layout:{padding:6},animation:{duration:1300,easing:'easeOutCubic',animateRotate:true,animateScale:true},plugins:{proDonut:{enabled:true,title:'إجمالي النقاط',colors:SEVC,centerMode:'selected'},legend:lgd(SEVC,false,true),tooltip:tip}}}),
  c3:mk('c3',{type:'doughnut',data:{labels:SEC.map(s=>s.n),datasets:[{data:[],backgroundColor:gl(REPORTC,'d'),...edge}]},options:{cutout:'55%',layout:{padding:6},animation:{duration:1300,easing:'easeOutCubic',animateRotate:true,animateScale:true},plugins:{proDonut:{enabled:true,title:'إجمالي البلاغات',colors:REPORTC,centerMode:'selected'},legend:lgd(REPORTC),tooltip:tip}}}),
- c4:mk('c4',{type:'bar',data:{labels:PROBLEM_LABELS,datasets:[{data:[],backgroundColor:gl(PROBLEMC,'h'),...edge,borderRadius:8}]},options:{indexAxis:'y',layout:{padding:{left:30}},scales:{x:{reverse:true,ticks:{precision:0}},y:{position:'right'}},plugins:{legend:{display:false},tooltip:tip,datalabels:{anchor:'end',align:c=>smallBar(c)?'end':'start',offset:8,color:c=>smallBar(c)?'#064f49':'#fff',textStrokeWidth:c=>smallBar(c)?0:3,clamp:true}}}}),
+ c4:mk('c4',{type:'bar',data:{labels:ALL_PROBLEMS,datasets:[{data:[],backgroundColor:gl(ALL_PROBLEMC,'h'),...edge,borderRadius:8}]},options:{indexAxis:'y',layout:{padding:{left:30}},scales:{x:{reverse:true,ticks:{precision:0}},y:{position:'right',ticks:{callback(v){return wrapLbl(this.getLabelForValue(v))}}}},plugins:{legend:{display:false},tooltip:tip,datalabels:{anchor:'end',align:c=>smallBar(c)?'end':'start',offset:8,color:c=>smallBar(c)?'#064f49':'#fff',textStrokeWidth:c=>smallBar(c)?0:3,clamp:true}}}}),
  c5:mk('c5',{type:'line',data:{labels:[],datasets:[{label:'درجة الحرارة',data:[],borderColor:'#087f73',backgroundColor:'rgba(8,127,115,.16)',fill:true,tension:.38,pointRadius:3,pointHoverRadius:6,pointBackgroundColor:'#fff',pointBorderWidth:2,pointBorderColor:'#087f73',yAxisID:'temp'},{label:'احتمال الهطول',data:[],borderColor:'#4b8fe8',backgroundColor:'rgba(75,143,232,.10)',fill:true,tension:.38,pointRadius:2,pointHoverRadius:5,pointBackgroundColor:'#fff',pointBorderWidth:2,pointBorderColor:'#4b8fe8',yAxisID:'rain'}]},options:{interaction:{mode:'index',intersect:false},animation:{duration:850,easing:'easeOutCubic'},scales:{x:{grid:{display:false},ticks:{maxRotation:0,autoSkip:true,maxTicksLimit:8}},temp:{position:'right',title:{display:true,text:'°م'},grid:{color:'rgba(21,83,77,.15)'}},rain:{position:'left',min:0,max:100,title:{display:true,text:'هطول %'},ticks:{callback:v=>v+'%'},grid:{display:false}}},plugins:{legend:{position:'bottom',rtl:true,labels:{usePointStyle:true,boxWidth:8,font:{size:11,weight:'800'}}},tooltip:{...tip,callbacks:{label:c=>c.datasetIndex===0?` الحرارة: ${c.parsed.y}°م`:` احتمال الهطول: ${c.parsed.y}%`}}}}})
 	};
 Object.values(ch).forEach(c=>{if(c.options.scales)Object.values(c.options.scales).forEach(s=>{s.grid={...(s.grid||{}),display:true,color:'rgba(21,83,77,.24)',lineWidth:1};s.border={...(s.border||{}),color:'rgba(21,83,77,.34)'}})});
@@ -267,10 +306,29 @@ function setInsight(title, rows, colour='#8EEB4F'){
   box.innerHTML=`<div><strong>${title}</strong><span>${rows.length} نقطة مرتبطة</span><button class="reset" id="resetInsight">إظهار الكل</button><div class="detail-grid">${safe.map(p=>`<div class="detail-item" style="--k:${SEV[p.v].c}"><b>${p.id}</b> · ${p.d}<br><small>${SEC[p.s].n} · ${SEV[p.v].n}</small></div>`).join('')||'<small>لا توجد نقاط مطابقة للتحديد الحالي</small>'}</div></div>`;
   $('resetInsight').onclick=()=>{insightFilter=null;selCat.clear();D.cats.forEach((_,i)=>selCat.add(i));update(false);setInsight('تفاصيل البيانات المرتبطة',P.filter(vis));};
 }
+// اختيار شركة بشكل حصري: يفلتر النقاط وجدول المعدات معًا، والضغط عليها مرة ثانية يعيد الكل
+function pickCo(i){
+  exitRepOnly();
+  if(selCo.size===1&&selCo.has(i)){CO.forEach((_,k)=>selCo.add(k));setCompany('الكل')}
+  else{selCo.clear();selCo.add(i);setCompany(CO[i].eq);closeSupportLayers()}
+  update(true);
+}
+// الأمانة: تفلتر جدول المعدات فقط ولا تغيّر النقاط؛ الضغط عليها ثانية يعيد الجدول لشركة النقاط المختارة (أو الكل)
+function pickAmana(){
+  if(getCompany()==='الأمانة')setCompany(selCo.size===1?CO[[...selCo][0]].eq:'الكل');
+  else setCompany('الأمانة');
+  update(false);
+}
 function renderSeverityBar(F){
-  $('severityBar').innerHTML=SEV.map((s,v)=>`<button class="sev-btn ${selSev.has(v)?'active':''}" data-v="${v}" style="--k:${s.c}"><i class="dot"></i><span>${s.n}</span><b class="count">${F.filter(p=>p.v==v).length}</b></button>`).join('')+`<button class="sev-reset">الكل</button>`;
-  document.querySelectorAll('.sev-btn').forEach(b=>b.onclick=()=>pickSev(+b.dataset.v));
-  document.querySelector('.sev-reset').onclick=()=>{SEV.forEach((_,i)=>selSev.add(i));update(true)};
+  // الأعداد تحسب بدون فلتر الشركة نفسه حتى لا تصبح الخانة الأخرى صفرًا عند اختيار شركة
+  const base=(tunnelMode||repOnly)?[]:P.filter(p=>selSec.has(p.s)&&selSev.has(p.v)&&selMat[p.v].has(p.s)&&selCat.has(p.c)&&(!roadMode||nearAxialRoad(p)));
+  const amana=base.filter(p=>/الامانة|الأمانة/.test((PD[p.o]||{})['المسؤل_الثانى']||'')).length;
+  $('severityBar').innerHTML=CO.map((c,i)=>`<button class="sev-btn co-btn ${selCo.has(i)?'active':''}" data-co="${i}" style="--k:${c.c}"><i class="dot"></i><span>${c.n}</span><b class="count">${base.filter(p=>coOf(p)===i).length}</b></button>`).join('')
+   +`<button class="sev-btn co-btn amana ${getCompany()==='الأمانة'?'active':''}" type="button" title="يفلتر جدول المعدات فقط" style="--k:#c4b5fd"><i class="dot"></i><span>الأمانة</span><b class="count">${amana}</b></button>`
+   +`<button class="sev-reset">الكل</button>`;
+  document.querySelectorAll('.co-btn[data-co]').forEach(b=>b.onclick=()=>pickCo(+b.dataset.co));
+  document.querySelector('.co-btn.amana').onclick=pickAmana;
+  document.querySelector('.sev-reset').onclick=()=>{CO.forEach((_,i)=>selCo.add(i));setCompany('الكل');update(true)};
 }
 function chartRows(kind, index, dataset){
   if(kind==='sev')return P.filter(p=>p.v===index);
@@ -282,8 +340,10 @@ function chartRows(kind, index, dataset){
 }
 // عودة كل شيء لأصله (كل القطاعات والمستويات والأنواع) وإلغاء التركيز الحالي
 function releaseFocus(){
+  exitRepOnly();
   SEC.forEach((_,i)=>{selSec.add(i);selMat.forEach(m=>m.add(i))});
-  SEV.forEach((_,i)=>selSev.add(i));D.cats.forEach((_,i)=>selCat.add(i));
+  SEV.forEach((_,i)=>selSev.add(i));D.cats.forEach((_,i)=>selCat.add(i));CO.forEach((_,i)=>selCo.add(i));setCompany('الكل');
+  if(repFocus!=null){repFocus=null;showReports=repPrev}
   insightFilter=null;update(true);setInsight('تفاصيل البيانات المرتبطة',P.filter(vis));
 }
 // هل هذا العنصر هو التركيز الحالي؟ (عندها الضغط عليه مرة أخرى يعيد كل شيء لأصله)
@@ -295,7 +355,9 @@ function isFocused(kind,index,dataset){
   return !!insightFilter&&insightFilter.kind===kind&&insightFilter.index===index&&insightFilter.dataset===dataset;
 }
 function focusChart(kind,index,dataset,title,opts={}){
+  exitRepOnly();
   if(isFocused(kind,index,dataset)){releaseFocus();return}
+  closeSupportLayers();
   const rows=chartRows(kind,index,dataset); insightFilter={kind,index,dataset};
   if(kind!=='cat'){selCat.clear();D.cats.forEach((_,i)=>selCat.add(i))}
   if(kind==='sev'){selSev.clear();selSev.add(index);if(opts.allSectors)SEC.forEach((_,i)=>{selSec.add(i);selMat.forEach(m=>m.add(i))})}
@@ -307,29 +369,37 @@ function focusChart(kind,index,dataset,title,opts={}){
 // جعل كل تقسيم في الرسوم البيانية قابلاً للنقر لعرض بياناته
 ch.c1.options.onClick=(_,els)=>{if(els[0])focusChart('sev',els[0].index,null,SEV[els[0].index].n)};
 ch.c3.options.onClick=(_,els)=>{if(els[0])focusChart('sector',els[0].index,null,`بيانات قطاع ${SEC[els[0].index].n}`)};
-ch.c4.options.onClick=(_,els)=>{if(els[0])focusChart('cat',els[0].index,null,`بيانات المشكلة: ${D.cats[els[0].index]}`)};
+ch.c4.options.onClick=(_,els)=>{if(tunnelMode||!els[0])return;const i=els[0].index;
+  if(i>=PROBLEM_LABELS.length)focusReportClass(i-PROBLEM_LABELS.length);else focusChart('cat',i,null,`بيانات المشكلة: ${D.cats[i]}`)};
+// الضغط على تصنيف بلاغات: يُظهر بلاغاته على الخريطة وحدها، والضغط مرة ثانية يعيد الحالة السابقة
+function focusReportClass(ci){
+  if(repFocus===ci){repFocus=null;showReports=repPrev}
+  else{if(repFocus==null)repPrev=showReports;repFocus=ci;showReports=true}
+  update(true);
+}
 // الضغط على عمود يربط كل أعمدة نفس المستوى (كل القطاعات)، والضغط مرة أخرى يعيد كل شيء
 
 
 function resetDashboard(){
+  exitRepOnly();
   SEC.forEach((_,i)=>{selSec.add(i);selEq.add(i);selMat.forEach(m=>m.add(i))});
   SEV.forEach((_,i)=>selSev.add(i));D.cats.forEach((_,i)=>selCat.add(i));
-  showProp=true;roadMode=false;tunnelMode=false;rainTrapsAutoOff=false;document.body.classList.remove('tunnel-focus');insightFilter=null;update(true);setInsight('تفاصيل البيانات المرتبطة',P.filter(vis));
+  showProp=true;propAutoOff=false;showReports=false;repFocus=null;roadMode=false;tunnelMode=false;selTunnel=null;styleTunnels();rainTrapsAutoOff=false;document.body.classList.remove('tunnel-focus');insightFilter=null;update(true);setInsight('تفاصيل البيانات المرتبطة',P.filter(vis));
 }
 function renderRoadCard(){
   const selected=[...selSec];
   const km=selected.length===SEC.length?roadKmTotal:selected.reduce((t,i)=>t+roadKmBySec[i],0);
   const roadCount=P.filter(p=>baseVis(p)&&nearAxialRoad(p)).length;
-  $('roadCard').innerHTML=`<div class="road-title"><span class="road-icon" aria-hidden="true"><i></i></span><div><h3>الطرق المحورية</h3></div></div><div class="road-points"><span class="road-count-label">إجمالي النقاط</span><b class="road-count-value">${roadCount}</b></div><div class="road-total"><span>إجمالي الطول</span><strong>${km.toFixed(2)} <small>كم</small></strong></div><div class="road-actions"><button id="all" type="button">إظهار الكل</button><button id="none" type="button">إخفاء الكل</button></div>`;
+  $('roadCard').innerHTML=`<div class="road-title"><span class="road-icon" aria-hidden="true"><i></i></span><div><h3>الطرق المحورية</h3></div></div><div class="road-points"><span class="road-count-label">عدد</span><b class="road-count-value">${roadCount}</b></div><div class="road-total"><span>الطول</span><strong>${km.toFixed(2)} <small>كم</small></strong></div><div class="road-actions"><button id="all" type="button">إظهار الكل</button><button id="none" type="button">إخفاء الكل</button></div>`;
   $('roadCard').classList.toggle('active',roadMode);
-  $('roadCard').onclick=()=>{if(roadMode){roadMode=false;resetDashboard();return}roadMode=true;insightFilter=null;update(true);setInsight('نقاط الطرق المحورية ضمن نطاق 70 مترًا',P.filter(vis));};
+  $('roadCard').onclick=()=>{exitRepOnly();if(roadMode){roadMode=false;resetDashboard();return}roadMode=true;insightFilter=null;update(true);setInsight('نقاط الطرق المحورية ضمن نطاق 70 مترًا',P.filter(vis));};
 }
 function renderTunnelCard(){
   const total=D.tunnels.features.length;
   const km=D.tunnels.features.reduce((t,f)=>t+tunnelLength(f),0)/1000;
-  $('tunnelCard').innerHTML=`<div class=\"road-title\"><span class=\"road-icon\" aria-hidden=\"true\"><i></i></span><div><h3>الأنفاق</h3></div></div><div class=\"road-points\"><span class=\"road-count-label\">إجمالي</span><b class=\"road-count-value\">${total}</b></div><div class=\"road-total\"><span>إجمالي الأطوال</span><strong>${km.toFixed(2)} <small>كم</small></strong></div>`;
+  $('tunnelCard').innerHTML=`<div class=\"road-title\"><span class=\"road-icon\" aria-hidden=\"true\"><i></i></span><div><h3>الأنفاق</h3></div></div><div class=\"road-points\"><span class=\"road-count-label\">العدد</span><b class=\"road-count-value\">${total}</b></div><div class=\"road-total\"><span>الطول</span><strong>${km.toFixed(2)} <small>كم</small></strong></div>`;
   $('tunnelCard').classList.toggle('active',tunnelMode);
-  $('tunnelCard').onclick=()=>{tunnelMode=!tunnelMode;roadMode=false;document.body.classList.toggle('tunnel-focus',tunnelMode);update(true)};
+  $('tunnelCard').onclick=()=>{exitRepOnly();tunnelMode=!tunnelMode;selTunnel=null;styleTunnels();roadMode=false;document.body.classList.toggle('tunnel-focus',tunnelMode);update(true)};
 }
 document.getElementById('resetHeader').onclick=resetDashboard;
 
@@ -359,35 +429,55 @@ function renderControls(){
       <div class="tot" data-i="${i}" data-n="${tot}">${tot}</div>
       <div class="sec-eq">${zoneTotals(i).eq} معدة · ${zoneTotals(i).men} عامل</div>
       <div class="bars">${a.map((n,v)=>`<div class="bar ${on(v)?'':'off'}" style="--k:${SEV[v].c}">${n}<i style="height:${Math.max(n/maxBase*30,2)}px"></i></div>`).join('')}</div></div>`}).join('');
-  document.querySelectorAll('.sec').forEach(e=>e.onclick=()=>{const i=+e.dataset.i;disableRainTrapsForSector();toggleSector(i);insightFilter=null;update(true);setInsight(`تفاصيل النطاقات المحددة`,P.filter(p=>selSec.has(p.s)&&selSev.has(p.v)&&selCat.has(p.c)));if(selSec.has(i))flash(i)});
+  document.querySelectorAll('.sec').forEach(e=>e.onclick=()=>{const i=+e.dataset.i;closeSupportLayers();toggleSector(i);insightFilter=null;update(true);setInsight(`تفاصيل النطاقات المحددة`,P.filter(p=>selSec.has(p.s)&&selSev.has(p.v)&&selCat.has(p.c)));if(selSec.has(i))flash(i)});
 
   // كارت مستوى الخطورة: كل مستوى له قائمة منسدلة بالقطاعات
   $('sev').innerHTML='<h3>مستوى الخطورة</h3>'+SEV.map((s,v)=>{
     const cs=SEC.map((_,i)=>P.filter(p=>p.s==i&&p.v==v).length), n=cs.reduce((t,c,i)=>t+(selSec.has(i)&&selMat[v].has(i)?c:0),0), k='v'+v;
     return `<div class="lvl"><div class="chip ${selSev.has(v)?'':'off'}" data-v="${v}" style="--k:${s.c}"><em></em><span>${s.n}</span><b>${n}</b><button class="car ${openDD.has(k)?'op':''}" data-dd="${k}" title="القطاعات">▾</button></div>${openDD.has(k)?`<div class="dd ${fresh==k?'anim':''}">${optRows('v',v,cs,selMat[v])}</div>`:''}</div>`}).join('');
 
-  // كارت مواقع تجمع المعدات: قائمة القطاعات + المقاول المسؤول + أقرب مساندة وقت الذروة
+  // كارت البلاغات والمعدات: إظهار المواقع (بقائمة القطاعات) + زر «البلاغات»
   const ne=ce.reduce((t,c,i)=>t+(selSec.has(i)&&selEq.has(i)?c:0),0);
   const ids=SEC.map((_,i)=>i).filter(i=>selSec.has(i)&&selEq.has(i));
-  const cn=n=>conName(n)||'<span style="opacity:.65;font-style:italic;font-weight:500">لم يُحدَّد بعد</span>';
-  const resp=!showProp?'<div class="rs" style="--c:#999">المواقع مخفية، اضغط الزر أعلاه لإظهارها</div>':!ids.length?'<div class="rs" style="--c:#999">اختر قطاعًا لعرض بيانات المسؤولية</div>':ids.map(i=>{
-    const s=SEC[i],sp=SUP[i],c=CON[s.n]||{};
-    return `<div class="rs" style="--c:${s.c}"><div class="rn"><i></i>${s.n}<small>${ce[i]} موقع</small></div>
-      <div class="rl"><span>المقاول المسؤول</span><b>${cn(s.n)}${c.phone?` <a class="tel" href="tel:${c.phone}">📞</a>`:''}</b></div>
-      <div class="rl"><span>${ce[i]?'الأقرب للمساندة وقت الذروة':'أقرب موقع تجمع يخدم القطاع'}</span><b>${sp?`${SEC[sp.q.s].n} · ${sp.q.id} · ${sp.d.toFixed(1)} كم`:'—'}</b></div>
-      ${sp?`<div class="rl"><span>مقاول المساندة</span><b>${cn(SEC[sp.q.s].n)}</b></div>`:''}</div>`}).join('');
-  $('eq').innerHTML=`<h3>${PROP.n} <span class="tag">مقترح</span></h3>
+  const nRep=REP.filter(repVis).length;
+  $('eq').innerHTML=`<h3>البلاغات والمعدات <span class="tag">مقترح</span></h3>
     <div class="lvl"><div class="chip ${showProp?'':'off'}" id="chipP" style="--k:${PROP.c}"><em></em><span>إظهار المواقع</span><b>${ne}</b><button class="car ${openDD.has('e')?'op':''}" data-dd="e" title="القطاعات">▾</button></div>${openDD.has('e')?`<div class="dd ${fresh=='e'?'anim':''}">${optRows('e',0,ce,selEq)}</div>`:''}</div>
-    <button class="pbtn ${openDD.has('r')?'op':''}" data-dd="r"><span>المقاول المسؤول</span><i>▾</i></button>${openDD.has('r')?`<div class="pop ${fresh=='r'?'anim':''}"><div class="resp">${resp}</div></div>`:''}`;
+    <button class="rep-btn ${showReports?'on':''}" id="repBtn" type="button" aria-pressed="${showReports}" title="${repOnly?'إخفاء البلاغات والرجوع للوضع العادي':'عرض البلاغات فقط على الخريطة'}"><span class="rep-ico" aria-hidden="true">${REP_GLYPH}</span><span class="rep-name">البلاغات</span><b class="rep-count">${nRep}</b></button>`;
 
   document.querySelectorAll('.chip[data-v]').forEach(e=>e.onclick=()=>pickSev(+e.dataset.v));
-  $('chipP').onclick=()=>{showProp=!showProp;update(true)};
+  // ضغطة: تُفصل كل الطبقات والنقاط ويبقى البلاغات فقط | ضغطة ثانية: يرجع كل شيء لطبيعته
+  $('repBtn').onclick=()=>{
+    if(repOnly){exitRepOnly();update(true);return}
+    repOnly=true;showReports=true;repFocus=null;
+    tunnelMode=false;selTunnel=null;styleTunnels();roadMode=false;document.body.classList.remove('tunnel-focus');
+    document.body.classList.add('reports-only');
+    update(true);
+    $('c1')?.closest('.panel')?.scrollIntoView({behavior:'smooth',block:'center'});
+  };
+  $('chipP').onclick=()=>{exitRepOnly();showProp=!showProp;if(showProp)propAutoOff=false;update(true)};
   document.querySelectorAll('.car,.pbtn').forEach(b=>b.onclick=ev=>{ev.stopPropagation();const k=b.dataset.dd,was=openDD.has(k);openDD.clear();if(!was){openDD.add(k);fresh=k}still=true;renderControls();still=false;fresh=null});
-  document.querySelectorAll('.opt').forEach(o=>o.onclick=()=>{const i=+o.dataset.i;
-    if(o.dataset.k=='v'){const v=+o.dataset.v;pick(selMat[v],i);selSev.add(v)}else{pick(selEq,i);showProp=true}update(true);flash(i)});
-  $('all').onclick=ev=>{ev.stopPropagation();SEC.forEach((_,i)=>{selSec.add(i);selEq.add(i);selMat.forEach(m=>m.add(i))});[0,1,2].forEach(v=>selSev.add(v));showProp=true;update(true)};
+  document.querySelectorAll('.opt').forEach(o=>o.onclick=()=>{const i=+o.dataset.i;exitRepOnly();
+    if(o.dataset.k=='v'){const v=+o.dataset.v;pick(selMat[v],i);selSev.add(v);closeSupportLayers()}else{pick(selEq,i);showProp=true;propAutoOff=false}update(true);flash(i)});
+  $('all').onclick=ev=>{ev.stopPropagation();SEC.forEach((_,i)=>{selSec.add(i);selEq.add(i);selMat.forEach(m=>m.add(i))});[0,1,2].forEach(v=>selSev.add(v));showProp=true;propAutoOff=false;update(true)};
   $('none').onclick=ev=>{ev.stopPropagation();selSec.clear();update(false)};
   document.querySelectorAll('.tot').forEach(e=>countTo(e,'t'+e.dataset.i,+e.dataset.n,'',still));
+}
+
+// صور البلاغ تُفتح داخل اللوحة (عارض بزر إغلاق وEsc وتكبير/تصغير). الضغط مع Ctrl أو الزر الأوسط يفتحها في تبويب جديد كالمعتاد
+document.addEventListener('click',e=>{
+  const a=e.target.closest&&e.target.closest('a.rep-img');
+  if(!a||e.button||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
+  e.preventDefault();e.stopPropagation();
+  const r=REP[+a.dataset.r];if(r)openLightbox(r.im,+a.dataset.k,`صور البلاغ رقم ${r.i}`);
+},true);
+// أيقونة البلاغ الزجاجية البنفسجية (تُستخدم في الزر وعلى الخريطة)
+const REP_GLYPH='<svg viewBox="0 0 24 24" width="55%" height="55%" aria-hidden="true"><path d="M12 4.2v9.2" stroke="#fff" stroke-width="3.4" stroke-linecap="round"/><circle cx="12" cy="19" r="2" fill="#fff"/></svg>';
+const repIcon=(r,k)=>L.divIcon({className:'rep-wrap',html:`<div class="rep-ico rep-pin" style="--d:${-(k%13)*.31}s">${REP_GLYPH}</div>`,iconSize:[28,28],iconAnchor:[14,14],popupAnchor:[0,-14]});
+function reportPopupHtml(r){
+  const links=`<a target="_blank" href="https://www.google.com/maps?q=${r.y},${r.x}">فتح الموقع في خرائط جوجل</a>`+(r.im||[]).map((u,i)=>`<a class="rep-img" data-r="${r.i-1}" data-k="${i}" target="_blank" rel="noopener" href="${esc(u)}">عرض صورة البلاغ${r.im.length>1?' '+(i+1):''}</a>`).join('');
+  return `<div class="pt-popup rep-popup"><div class="pt-head"><h2>بلاغ رقم ${r.i}</h2><span class="pill" style="background:${REP_C}">بلاغ</span></div>`+
+   ptSec('بيانات البلاغ',[ptRow('التصنيف التخصصي',REPCLS[r.c]),ptRow('تاريخ الإنشاء',r.t),ptRow('القطاع',SEC[r.s].n),ptRow('النطاق المسجّل',r.z),ptRow('الموقع الرئيسي',r.m),ptRow('الموقع الفرعي',r.f),ptRow('الموقع التخصصي',r.k),ptRow('الإحداثيات',`${r.y}, ${r.x}`)])+
+   `<div class="pt-links">${links}</div></div>`;
 }
 
 // نافذة النقطة الحرجة: كل بيانات النقطة من ملف الإكسيل (data/point-details.json) مجمّعة في أقسام
@@ -398,9 +488,9 @@ function pointPopupHtml(p){
   const d=PD[p.o]||{};
   const links=`<a target="_blank" href="https://www.google.com/maps?q=${p.y},${p.x}">فتح الموقع في خرائط جوجل</a>`+(d['لينك']?`<a target="_blank" href="${esc(d['لينك'])}">رابط الخريطة الأصلي</a>`:'');
   return `<div class="pt-popup"><div class="pt-head"><h2>${p.id}</h2><span class="pill" style="background:${SEV[p.v].c}">${SEV[p.v].n}</span></div>`+
-   ptSec('بيانات الموقع',[ptRow('القطاع',SEC[p.s].n),ptRow('البلدية (في الإكسيل)',d['البلدية']),ptRow('الحي',p.d),ptRow('المشكلة',p.p=='-'?'غير محددة':p.p),ptRow('الشارع',d['ARNAME']),ptRow('رقم الشارع',d['MAIN_NO']),ptRow('نوع الشارع',d['STREET_TYPE']),ptRow('الجهة المختصة',d['الجهة_المختصة']),ptRow('رقم السجل (OBJECTID)',String(p.o||'')),ptRow('الإحداثيات',`${p.y}, ${p.x}`)])+
-   ptSec('المسؤول الأول',[ptRow('الجهة',d['المسؤ_الاول']),ptRow('الاسم',d['الاسم']),ptRow('رقم الهاتف',d['رقم_الهاتف'],1)])+
-   ptSec('المسؤول الثاني',[ptRow('الجهة',d['المسؤل_الثانى']),ptRow('الاسم',d['الأسم']),ptRow('رقم الهاتف',d['رقم_الهاتف1'],1)])+
+   ptSec('بيانات الموقع',[ptRow('القطاع',SEC[p.s].n),ptRow('البلدية (في الإكسيل)',d['البلدية']),ptRow('الحي',p.d),ptRow('المشكلة',p.p=='-'?'غير محددة':p.p),ptRow('الشارع',d['ARNAME']),ptRow('رقم الشارع',d['MAIN_NO']),ptRow('نوع الشارع',d['STREET_TYPE']),ptRow('الجهة المختصة',d['الجهة_المختصة']),ptRow('نطاق جدول المعدات',({'المنطقة المركزية':'الحرم','جنوب المدينة':'قباء','شرق المدينة':'العوالي','غرب المدينة':'العقيق','شمال المدينة':'أحد'})[d['البلدية']]),ptRow('رقم السجل (OBJECTID)',String(p.o||'')),ptRow('الإحداثيات',`${p.y}, ${p.x}`)])+
+   ptSec('المسؤول الأول',[ptRow('الجهة',d['المسؤ_الاول']),ptRow('الاسم',d['الاسم']),ptRow('رقم الهاتف',d['رقم_الهاتف'],1),ptRow('عدد المعدات',d['عدد_المعدات1']),ptRow('أنواع المعدات',d['أنواع_المعدات1']),ptRow('عدد العمال',d['عدد_العمال1'])])+
+   ptSec('المسؤول الثاني',[ptRow('الجهة',d['المسؤل_الثانى']),ptRow('الاسم',d['الأسم']),ptRow('رقم الهاتف',d['رقم_الهاتف1'],1),ptRow('عدد المعدات',d['عدد_المعدات2']),ptRow('أنواع المعدات',d['أنواع_المعدات2']),ptRow('عدد العمال',d['عدد_العمال2'])])+
    ptSec('الاستشاري',[ptRow('الجهة',d['الاستشارى']),ptRow('المسؤول',d['المسؤل']),ptRow('رقم التواصل',d['رقم_التواصل'],1),ptRow('المهندس المشرف',d['المهندس_المشرف']),ptRow('هاتف المهندس المشرف',d['الهاتف'],1)])+
    ptSec('المسؤول الثالث',[ptRow('الجهة',d['المسؤل_الثالث']),ptRow('الاسم',d['الاسم1']),ptRow('رقم الهاتف',d['هاتف'],1)])+
    ptSec('مشرف القطاع',[ptRow('الاسم',d['مشرف_القطاع']),ptRow('الجوال',d['جوال'],1)])+
@@ -465,8 +555,19 @@ function initRiskMap(){const el=$('riskMap');if(!el)return;riskMap=L.map(el,{zoo
 initRiskMap();loadWeatherAll();setInterval(loadWeatherAll,15*60*1000);window.addEventListener('online',loadWeatherAll);
 
 /* ---------- update ---------- */
+function renderEqPanel(){
+  const h=$('eqTable').closest('.panel')?.querySelector('h3');
+  if(tunnelMode){
+    if(h)h.textContent='بيانات الأنفاق';
+    const items=tunnelDetails.map((d,i)=>{const f=D.tunnels.features.find(x=>x.properties._id===i+1);return {...d,code:f?tunnelCode(f):''}});
+    renderTunnels(items,selTunnel,{onSelect:i=>selectTunnel(i,false),onBack:()=>{selTunnel=null;styleTunnels();update(true)}});
+  }else{
+    if(h)h.textContent='معدات الطوارئ';
+    renderEquipment(selSec,()=>update(false));
+  }
+}
 function update(fit){
-  const F=tunnelMode?[]:P.filter(vis);
+  const F=(tunnelMode||repOnly)?[]:P.filter(vis);
   renderControls();
   renderTunnelCard();
   renderSeverityBar(F);
@@ -474,44 +575,62 @@ function update(fit){
   countTo($('k1'),'k1',F.length);countTo($('k2'),'k2',hi);countTo($('k3'),'k3',F.length?Math.round(hi/F.length*100):0,'%');
   // map
   secLayers.forEach(l=>l.setStyle({opacity:tunnelMode?0:(selSec.has(l.idx)?1:.15),fillOpacity:tunnelMode?0:(selSec.has(l.idx)?.16:0)}));
-  ptLayer.clearLayers();propLayer.clearLayers();
+  ptLayer.clearLayers();propLayer.clearLayers();syncPropLayer();reportLayer.clearLayers();
   if(tunnelMode){
     [roads,rainTraps,wadiNetwork,lbl].forEach(l=>{if(map.hasLayer(l))map.removeLayer(l)});
     if(!map.hasLayer(tunnels))tunnels.addTo(map);
     const b=tunnels.getBounds();if(fit&&b.isValid())map.fitBounds(b,{padding:[40,40],maxZoom:15});
+  }else if(repOnly){ // البلاغات فقط: فصل الأنفاق والطرق والأودية والمصائد (دون المساس بحالة «إيقاف تلقائي» المحفوظة)
+    layerSync=true;try{[tunnels,roads,wadiNetwork,rainTraps].forEach(l=>{if(map.hasLayer(l))map.removeLayer(l)})}finally{layerSync=false}
   }else{
     if(map.hasLayer(tunnels))map.removeLayer(tunnels);
-    if(!map.hasLayer(roads))roads.addTo(map);if(!map.hasLayer(wadiNetwork))wadiNetwork.addTo(map);if(!map.hasLayer(lbl))lbl.addTo(map);
+    if(!map.hasLayer(roads))roads.addTo(map);if(!map.hasLayer(wadiNetwork))wadiNetwork.addTo(map);
     if(!roadMode&&!rainTrapsAutoOff&&!map.hasLayer(rainTraps))rainTraps.addTo(map);
   }
-  const PF=showProp?PR.filter(p=>selSec.has(p.s)&&selEq.has(p.s)):[];countTo($('k4'),'k4',PF.length);
+  const PF=(showProp&&!repOnly)?PR.filter(p=>selSec.has(p.s)&&selEq.has(p.s)):[];countTo($('k4'),'k4',PF.length);
   if(!tunnelMode)PF.forEach(p=>{
     const sp=p.sup;let line;
     L.marker([p.y,p.x],{zIndexOffset:1000,icon:L.divIcon({className:'',html:'<div class="eq">🚛</div>',iconSize:[34,34],iconAnchor:[17,17]})})
      .bindPopup(`<b>${p.id}</b> <span class="pill" style="background:${PROP.c};color:#fff">مقترح</span><br>${PROP.n}<br>القطاع: ${SEC[p.s].n}<br>المقاول المسؤول: ${conName(SEC[p.s].n)||'لم يُحدَّد بعد'}<br>${sp?`الأقرب للمساندة: ${sp.q.id} – ${SEC[sp.q.s].n} (${sp.d.toFixed(1)} كم)<br>مقاول المساندة: ${conName(SEC[sp.q.s].n)||'لم يُحدَّد بعد'}<br>`:''}الإحداثيات: ${p.y}, ${p.x}<br><a target="_blank" href="https://www.google.com/maps?q=${p.y},${p.x}">فتح الموقع في خرائط جوجل</a>`)
      .on('popupopen',()=>{if(sp)line=L.polyline([[p.y,p.x],[sp.q.y,sp.q.x]],{color:PROP.c,weight:4,dashArray:'9 7'}).addTo(map)})
      .on('popupclose',()=>{if(line)map.removeLayer(line)}).addTo(propLayer)});
+  // البلاغات: لا تظهر إلا بعد الضغط على زر «البلاغات» (وتتبع القطاعات المحددة)
+  const RF=(showReports&&!tunnelMode)?REP.filter(repVis):[];
+  RF.forEach((r,k)=>L.marker([r.y,r.x],{icon:repIcon(r,k),zIndexOffset:600,title:`بلاغ ${r.i}`,riseOnHover:true}).bindPopup(()=>reportPopupHtml(r),{maxWidth:480,minWidth:380,autoPan:true}).addTo(reportLayer));
+  syncReportLayer(showReports&&!tunnelMode);
   F.forEach(p=>{
     const m=L.circleMarker([p.y,p.x],{renderer:cv,radius:p.v==0?7:6,color:'#fff',weight:1.2,fillColor:SEV[p.v].c,fillOpacity:.95});
     m.bindPopup(()=>pointPopupHtml(p),{maxWidth:560,minWidth:400,autoPan:true});
+    m.on('click',closeSupportLayers);
     ptLayer.addLayer(m);});
-  if(!tunnelMode)syncRainTraps();
-  if(fit&&(F.length||PF.length))map.fitBounds(L.latLngBounds(F.concat(PF).map(p=>[p.y,p.x])),{padding:[40,40],maxZoom:14});
+  if(!tunnelMode&&!repOnly)syncRainTraps();
+  const FB=F.concat(PF,RF);
+  if(fit&&FB.length)map.fitBounds(L.latLngBounds(FB.map(p=>[p.y,p.x])),{padding:[40,40],maxZoom:14});
   // charts
-  ch.c1.data.datasets[0].data=cnt(F,p=>p.v,3);
-  { // نسبة كل مستوى من كل النقاط (بدون تأثير فلتر المستوى) لتبقى النسبة ذات معنى عند عزل مستوى واحد
+  if(tunnelMode){ // وضع الأنفاق: يظهر المستوى العالي (الأحمر) فقط؛ العدد = كل الأنفاق أو النفق المختار
+    ch.c1.data.labels=[SEV[0].n];ch.c1.data.datasets[0].data=[selTunnel!=null?1:D.tunnels.features.length];ch.c1.options.plugins.proDonut.shares=[100];
+  }else{
+    // أثناء وضع البلاغات تبقى لوحة نسبة الخطورة مرتبطة بالبيانات ولا تختفي مع إخفاء النقاط.
+    const chartF=repOnly?P.filter(p=>selSec.has(p.s)&&selMat[p.v].has(p.s)&&selCat.has(p.c)&&(coOf(p)<0||selCo.has(coOf(p)))&&(!roadMode||nearAxialRoad(p))):F;
+    ch.c1.data.labels=SEV.map(s=>s.n);ch.c1.data.datasets[0].data=cnt(chartF,p=>p.v,3);
+  }
+  {const o=ch.c1.options.plugins.proDonut;o.selectedIndex=(!tunnelMode&&selSev.size===1)?[...selSev][0]:null;o.title=tunnelMode?'إجمالي الأنفاق':'إجمالي النقاط'} // يبدأ بالإجمالي ثم يعرض التحديد عند عزل مستوى واحد
+  if(!tunnelMode){ // نسبة كل مستوى من كل النقاط (بدون تأثير فلتر المستوى) لتبقى النسبة ذات معنى عند عزل مستوى واحد
     const allSev=[0,0,0];P.forEach(p=>{if(selSec.has(p.s)&&selMat[p.v].has(p.s)&&selCat.has(p.c)&&(!roadMode||nearAxialRoad(p)))allSev[p.v]++});
     const tt=allSev[0]+allSev[1]+allSev[2];ch.c1.options.plugins.proDonut.shares=allSev.map(n=>tt?Math.round(n/tt*100):0);
   }
-  renderEquipment(selSec,()=>update(false));
-  const DEMO_REPORTS=[23,18,12,16]; // بيانات افتراضية: شمال، غرب، جنوب، شرق (الإجمالي 69)
-  ch.c3.data.datasets[0].data=DEMO_REPORTS.map((n,i)=>selSec.has(i)?n:0);
+  renderEqPanel();
+  // عدد البلاغات الفعلي لكل قطاع (من data/reports.json): شمال، غرب، جنوب، شرق
+  ch.c3.data.datasets[0].data=REP_BY_SEC.map((n,i)=>selSec.has(i)?n:0);
   { // القطاع المحدّد بالضغط (إن وُجد واحد فقط) وإجمالي كل القطاعات لحساب نسبته، بدون تأثير فلتر القطاع
     const o=ch.c3.options.plugins.proDonut;o.selectedIndex=selSec.size===1?[...selSec][0]:null;
-    o.base=DEMO_REPORTS.reduce((t,n)=>t+n,0);
+    o.base=REP_BY_SEC.reduce((t,n)=>t+n,0);
   }
-  const issueData=D.cats.filter(x=>x!=='توجد مناهيل تصريف').map(label=>{const ci=D.cats.indexOf(label);return F.filter(p=>p.c===ci).length});
-  ch.c4.data.labels=PROBLEM_LABELS;ch.c4.data.datasets[0].data=issueData;
+  // وضع الأنفاق: كل الأنفاق (أو النفق المختار) تحمل مؤشر «تجمع مياه الأمطار»
+  const issueBase=tunnelMode?PROBLEM_LABELS.map(l=>l==='تجمع مياه الأمطار'?(selTunnel!=null?1:D.tunnels.features.length):0):PROBLEM_LABELS.map(label=>{const ci=D.cats.indexOf(label);return F.filter(p=>p.c===ci).length});
+  // أعمدة البلاغات: عدد بلاغات كل «تصنيف تخصصي» ضمن القطاعات المحددة (بغض النظر عن ظهور النقاط على الخريطة)
+  const issueRep=REPCLS.map((_,ci)=>tunnelMode?0:REP.filter(r=>r.c===ci&&selSec.has(r.s)).length);
+  ch.c4.data.labels=ALL_PROBLEMS;ch.c4.data.datasets[0].data=issueBase.concat(issueRep);
   
   Object.values(ch).forEach(c=>c.update());
   updateRiskMap();

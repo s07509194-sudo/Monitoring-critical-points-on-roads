@@ -72,3 +72,63 @@ header a.header-reset.header-link{font-size:17px!important;padding:12px 24px!imp
 #eq{justify-content:space-between!important;gap:10px!important;padding-top:12px!important;padding-bottom:12px!important}
 #eq h3{margin:0!important}
 #eq .lvl{position:relative}
+/* جدول المعدات الطويل لا يكبّر الصف: العمودان الجانبيان ياخذان ارتفاع الخريطة والجدول يتمرر داخل كارته */
+@media (min-width:1001px){
+  .main>.side{contain:size}
+  .side .panel{min-height:0}
+  .side .panel:has(#eqTable){overflow:hidden}
+  #eqTable{flex:1 1 0!important;min-height:0!important;overflow:auto}
+}
+@media (max-width:1000px){#eqTable{max-height:420px}}
+/* شريط الشركات تحت الخريطة: خط أوضح */
+.severity-bar .co-btn{padding:10px 14px;min-width:170px}
+.severity-bar .co-btn span{font-size:18px;font-weight:900;white-space:nowrap;letter-spacing:.2px}
+.severity-bar .co-btn .count{font-size:21px}
+.severity-bar .co-btn .dot{width:14px;height:14px}
+.severity-bar .sev-reset{font-size:16px;font-weight:800}
+/* جدول المعدات: أسماء الشركات أبرز وبلون كل شركة */
+#eqTable .em-co{gap:6px;margin-bottom:8px;flex-wrap:wrap}
+#eqTable .em-co button{font-size:14px!important;font-weight:800;padding:7px 8px!important;border-radius:10px;border:1.5px solid var(--k)!important;color:var(--k)!important;background:color-mix(in srgb,var(--k) 10%,#fff)!important;position:relative;transition:.2s;white-space:nowrap}
+#eqTable .em-co button:hover{background:color-mix(in srgb,var(--k) 20%,#fff)!important}
+#eqTable .em-co button.on{background:var(--k)!important;color:#fff!important;box-shadow:0 4px 12px color-mix(in srgb,var(--k) 45%,transparent)}
+/* معدة / عامل */
+#eqTable .em-kpi{gap:10px;margin:4px 0 8px}
+#eqTable .em-kpi span{display:flex;align-items:baseline;justify-content:center;gap:8px;padding:6px 8px;border-radius:12px;background:color-mix(in srgb,var(--k) 9%,#fff)!important;border:1.5px solid color-mix(in srgb,var(--k) 55%,transparent)}
+#eqTable .em-kpi b{font-size:28px!important;line-height:1;color:var(--k);margin:0}
+#eqTable .em-kpi em{font-style:normal;font-size:16px;font-weight:900;color:var(--k)}
+#eqTable th:first-child{font-size:14px}
+/* كارت الأنفاق بنفس ألوان كارت الطرق المحورية */
+#tunnelCard.tunnel-card{background:linear-gradient(145deg,rgba(8,127,115,.96),rgba(25,173,137,.9))!important;border:1px solid rgba(142,235,79,.75)!important}
+#tunnelCard.tunnel-card .road-title h3,#tunnelCard.tunnel-card .road-count-label,#tunnelCard.tunnel-card .road-total>span{color:#fff!important}
+#tunnelCard.tunnel-card.active{border-color:#8eeb4f!important;box-shadow:0 0 24px rgba(142,235,79,.42),inset 0 1px rgba(255,255,255,.35)!important}
+/* جدول الأنفاق (يحل محل جدول المعدات عند تفعيل كارت الأنفاق) */
+#eqTable .tn-table{width:100%;border-collapse:separate;border-spacing:2px;text-align:center}
+#eqTable .tn-table th{font-size:12.5px;font-weight:800;color:#064e47}
+#eqTable .tn-table th.tn{text-align:start;font-weight:700;line-height:1.35;white-space:normal;min-width:120px}
+#eqTable .tn-table td{background:rgba(8,127,115,.12);font-size:14px}
+#eqTable .tn-row{cursor:pointer;transition:.15s}
+#eqTable .tn-row:hover td,#eqTable .tn-row:hover th.tn{background:rgba(234,88,12,.18);color:#9a3412}
+#eqTable .tn-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
+#eqTable .tn-back{font:inherit;font-size:14px;font-weight:800;cursor:pointer;padding:6px 12px;border-radius:10px;border:1.5px solid #087f73;color:#087f73;background:rgba(8,127,115,.08)}
+#eqTable .tn-back:hover{background:#087f73;color:#fff}
+#eqTable .tn-code{font-weight:800;font-size:13px;padding:4px 10px;border-radius:999px;color:#9a3412;background:rgba(234,88,12,.14);border:1px solid rgba(234,88,12,.4)}
+#eqTable .tn-name{font-size:16px;font-weight:900;line-height:1.4;color:#064e47;margin:2px 0 8px;padding-bottom:6px;border-bottom:2px solid rgba(8,127,115,.25)}
+#eqTable .tn-stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-bottom:8px}
+#eqTable .tn-st{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:6px 2px;border-radius:10px;background:color-mix(in srgb,var(--k) 10%,#fff);border:1.5px solid color-mix(in srgb,var(--k) 55%,transparent)}
+#eqTable .tn-st b{font-size:22px;line-height:1;color:var(--k)}
+#eqTable .tn-st span{font-size:11.5px;font-weight:800;color:var(--k);margin-top:3px;text-align:center;line-height:1.2}
+#eqTable .tn-kv{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:5px 2px;border-bottom:1px dashed rgba(8,127,115,.25)}
+#eqTable .tn-kv span{font-size:13px;font-weight:700;color:#0b6b61;flex:0 0 auto}
+#eqTable .tn-kv b{font-size:14px;font-weight:800;text-align:end;color:#064e47}
+#eqTable .tn-kv a{color:#0369a1;text-decoration:none}
+/* اسم الشركة في تفاصيل النفق: خلفية مميزة */
+#eqTable .tn-kv.tn-co{margin:4px 0;padding:7px 8px;border:1.5px solid rgba(142,235,79,.8);border-radius:12px;background:linear-gradient(145deg,rgba(8,127,115,.14),rgba(25,173,137,.08))}
+#eqTable .tn-kv.tn-co span{font-size:14px;font-weight:900;color:#064e47}
+#eqTable .tn-kv.tn-co b{font-size:16px;font-weight:900;color:#fff;padding:4px 16px;border-radius:999px;background:linear-gradient(145deg,#087f73,#19ad89);box-shadow:0 3px 10px rgba(8,127,115,.4),inset 0 1px rgba(255,255,255,.35);text-shadow:0 1px 2px rgba(0,55,46,.4)}
+/* جدول المعدات: خط أكبر ومتناسق يملأ المساحات الفارغة */
+#eqTable table:not(.tn-table){table-layout:fixed;width:100%;border-spacing:3px}
+#eqTable table:not(.tn-table) tr>th:first-child{width:31%;font-size:17px;font-weight:800;line-height:1.3;white-space:normal;text-align:center;padding:2px 4px}
+#eqTable table:not(.tn-table) tr:first-child>th{font-size:15.5px;font-weight:800;padding-bottom:3px}
+#eqTable table:not(.tn-table) tr:first-child>th small{font-size:12px;font-weight:700;opacity:.8}
+#eqTable table:not(.tn-table) td{font-size:18px;font-weight:800;padding:8px 2px;border-radius:7px}
+#eqTable table:not(.tn-table) td.sumc{font-size:19px;color:#064e47}

@@ -1,0 +1,55 @@
+/* ========== البلاغات ==========
+   أيقونة زجاجية بنفسجية (موف وسط) تلمع، تُستخدم في زر «البلاغات» وعلى نقاط البلاغات في الخريطة */
+:root{--rep:#9370db;--rep-hi:#d9c9ff;--rep-lo:#5b34a8}
+.rep-ico{position:relative;display:grid;place-items:center;width:32px;height:32px;flex:0 0 32px;border-radius:50%;overflow:hidden;isolation:isolate;
+  background:
+    radial-gradient(circle at 30% 22%,rgba(255,255,255,.95) 0,rgba(255,255,255,.5) 9%,rgba(255,255,255,0) 30%),
+    radial-gradient(ellipse at 50% 120%,rgba(226,211,255,.9) 0,rgba(226,211,255,0) 58%),
+    linear-gradient(155deg,#b9a1f2 0%,var(--rep) 46%,var(--rep-lo) 100%);
+  border:1.5px solid rgba(255,255,255,.92);
+  box-shadow:0 0 0 1px rgba(91,52,168,.55),0 4px 12px rgba(147,112,219,.7),inset 0 -6px 9px rgba(60,25,130,.5),inset 0 2px 3px rgba(255,255,255,.8)}
+.rep-ico svg{position:relative;z-index:2;filter:drop-shadow(0 1px 2px rgba(50,20,110,.75))}
+/* لمعة زجاج في أعلى الأيقونة */
+.rep-ico::before{content:"";position:absolute;inset:2px 14% auto 14%;height:38%;border-radius:50%;background:linear-gradient(180deg,rgba(255,255,255,.78),rgba(255,255,255,0));z-index:1;pointer-events:none}
+/* شريط لمعان يمرّ على الأيقونة */
+.rep-ico::after{content:"";position:absolute;top:-30%;bottom:-30%;left:-75%;width:42%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.9),transparent);transform:skewX(-20deg);z-index:3;pointer-events:none;
+  animation:repShine 3.2s ease-in-out infinite;animation-delay:var(--d,0s)}
+@keyframes repShine{0%,55%{left:-75%}100%{left:135%}}
+@keyframes repGlow{0%,100%{box-shadow:0 0 0 1px rgba(91,52,168,.55),0 4px 12px rgba(147,112,219,.7),inset 0 -6px 9px rgba(60,25,130,.5),inset 0 2px 3px rgba(255,255,255,.8)}
+  50%{box-shadow:0 0 0 1px rgba(91,52,168,.55),0 0 20px 4px rgba(170,140,240,.95),inset 0 -6px 9px rgba(60,25,130,.5),inset 0 2px 3px rgba(255,255,255,.8)}}
+
+/* نقطة البلاغ على الخريطة */
+.rep-wrap{background:none!important;border:0!important}
+.rep-pin{width:28px;height:28px;flex-basis:auto;cursor:pointer;transition:transform .15s}
+.rep-wrap:hover .rep-pin{transform:scale(1.22)}
+
+/* زر «البلاغات» في كارت مواقع تجمع المعدات */
+#eq .rep-btn{position:relative;overflow:hidden;display:flex;align-items:center;gap:10px;width:100%;flex:0 0 auto;padding:4px 10px;border-radius:12px;cursor:pointer;
+  font-family:inherit;font-weight:800;color:#fff;text-align:start;
+  background:linear-gradient(145deg,rgba(255,255,255,.2),rgba(255,255,255,.05));border:1.5px solid rgba(255,255,255,.4);
+  -webkit-backdrop-filter:blur(10px) saturate(1.4);backdrop-filter:blur(10px) saturate(1.4);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.45)}
+#eq .rep-btn:hover{transform:scale(1.025)}
+#eq .rep-btn .rep-name{flex:1;font-size:16px;font-weight:800;text-shadow:0 1px 3px rgba(0,0,0,.5)}
+#eq .rep-btn .rep-count{font-size:18px;font-weight:900;min-width:2ch;text-align:center;text-shadow:0 1px 3px rgba(0,0,0,.5)}
+/* مخفية: أيقونة خافتة */
+#eq .rep-btn:not(.on) .rep-ico{filter:saturate(.45) brightness(.92);opacity:.85}
+#eq .rep-btn:not(.on) .rep-ico::after{animation:none;opacity:0}
+#eq .rep-btn:not(.on) .rep-name,#eq .rep-btn:not(.on) .rep-count{opacity:.8}
+/* ظاهرة: زجاج بنفسجي متوهج */
+#eq .rep-btn.on{background:linear-gradient(145deg,color-mix(in srgb,var(--rep) 62%,transparent),color-mix(in srgb,var(--rep) 20%,transparent));
+  border-color:color-mix(in srgb,var(--rep) 70%,#fff);
+  box-shadow:0 4px 16px color-mix(in srgb,var(--rep) 55%,transparent),inset 0 1px 0 rgba(255,255,255,.55),inset 0 -8px 14px color-mix(in srgb,var(--rep) 25%,transparent)}
+#eq .rep-btn.on .rep-ico{animation:repGlow 2.4s ease-in-out infinite}
+
+/* نافذة البلاغ */
+.rep-popup .pt-head h2{color:#5b34a8}
+.rep-popup .pt-sec h4{color:#7a52c7}
+.rep-popup .pt-head .pill{background:linear-gradient(145deg,#b9a1f2,#9370db 55%,#6a42b8)!important}
+
+@media (prefers-reduced-motion:reduce){.rep-ico::after,#eq .rep-btn.on .rep-ico{animation:none}}
+
+/* وضع «البلاغات فقط»: باقي الكروت تبهت لتوضيح أنها مفصولة (وأي ضغطة عليها ترجع الوضع العادي) */
+.reports-only .sev.panel,.reports-only #roadCard,.reports-only #tunnelCard,.reports-only .severity-bar,.reports-only .kpi-band{filter:grayscale(.75) opacity(.55);transition:filter .3s}
+/* رابط الصورة في نافذة البلاغ */
+.rep-popup .pt-links a.rep-img{cursor:zoom-in}
