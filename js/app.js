@@ -702,3 +702,65 @@ function update(fit){
 }
 update(true);
 setTimeout(()=>document.body.classList.remove('boot'),2400);
+
+/* ---------- النقاط الميدانية الواردة من رابط المراقبين ---------- */
+const fieldLayer = L.layerGroup().addTo(map);
+let fieldPoints = [];
+let fieldInitialized = false;
+const FIELD_SEVERITY = { high: { label: 'عالية الخطورة', color: '#ff4d7d' }, medium: { label: 'متوسطة الخطورة', color: '#b58cff' }, low: { label: 'منخفضة الخطورة', color: '#43d9c3' } };
+const fieldEsc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+const fieldPhotoMarkup = photos => (Array.isArray(photos) && photos.length) ? `<div class="field-photos">${photos.map((src, i) => `<a href="${src}" target="_blank" rel="noopener"><img src="${src}" alt="صورة النقطة ${i + 1}"></a>`).join('')}</div>` : '<div class="field-no-photos">لا توجد صور مرفقة</div>';
+function fieldPopupHtml(p) {
+  const sev = FIELD_SEVERITY[p.severity] || FIELD_SEVERITY.medium;
+  const date = p.createdAt ? new Date(p.createdAt).toLocaleString('ar-SA', { dateStyle: 'medium', timeStyle: 'short' }) : '—';
+  return `<div class="pt-popup field-popup"><div class="pt-head"><h2>${fieldEsc(p.id || 'نقطة ميدانية')}</h2><span class="pill" style="background:${sev.color}">${sev.label}</span></div>` +
+    `<div class="pt-sec"><h4>تفاصيل الإضافة</h4><div class="pt-row"><span>اسم المراقب</span><b>${fieldEsc(p.monitorName || '—')}</b></div>${p.phone ? `<div class="pt-row"><span>رقم التواصل</span><b><a href="tel:${fieldEsc(p.phone)}">${fieldEsc(p.phone)}</a></b></div>` : ''}<div class="pt-row"><span>وقت الإضافة</span><b>${fieldEsc(date)}</b></div><div class="pt-row"><span>الوصف</span><b class="field-description">${fieldEsc(p.description || '—')}</b></div><div class="pt-row"><span>الإحداثيات</span><b>${Number(p.lat).toFixed(6)}, ${Number(p.lng).toFixed(6)}</b></div></div>` +
+    fieldPhotoMarkup(p.photos) + `<div class="pt-links"><a target="_blank" rel="noopener" href="https://www.google.com/maps?q=${p.lat},${p.lng}">فتح الموقع في خرائط جوجل</a></div></div>`;
+}
+function flashFieldPoint(marker, p) {
+  const el = marker.getElement();
+  if (!el) return;
+  el.classList.remove('field-new-pulse');
+  void el.offsetWidth;
+  el.classList.add('field-new-pulse');
+  const notice = $('fieldNotice');
+  if (notice) {
+    notice.innerHTML = `<span class="notice-dot"></span><strong>نقطة جديدة</strong><span>أضافها ${fieldEsc(p.monitorName || 'مراقب ميداني')}</span><button type="button" aria-label="إغلاق">×</button>`;
+    notice.classList.add('is-visible');
+    notice.querySelector('button')?.addEventListener('click', () => notice.classList.remove('is-visible'), { once: true });
+    clearTimeout(notice._timer);
+    notice._timer = setTimeout(() => notice.classList.remove('is-visible'), 9000);
+  }
+}
+function renderFieldPoints(points, newIds = new Set()) {
+  fieldLayer.clearLayers();
+  points.forEach((p) => {
+    const sev = FIELD_SEVERITY[p.severity] || FIELD_SEVERITY.medium;
+    const marker = L.marker([p.lat, p.lng], { zIndexOffset: 1800, riseOnHover: true, icon: L.divIcon({ className: 'field-pin-wrap', html: `<div class="field-pin" style="--field-color:${sev.color}"><span></span></div>`, iconSize: [34, 34], iconAnchor: [17, 17], popupAnchor: [0, -18] }) });
+    marker.bindPopup(() => fieldPopupHtml(p), { maxWidth: 560, minWidth: 340, autoPan: true });
+    marker.addTo(fieldLayer);
+    if (newIds.has(p.id)) setTimeout(() => flashFieldPoint(marker, p), 80);
+  });
+}
+async function loadFieldPoints() {
+  try {
+    const response = await fetch('/api/submissions', { cache: 'no-store' });
+    if (!response.ok) throw new Error('field points request failed');
+    const payload = await response.json();
+    const points = Array.isArray(payload.points) ? payload.points : [];
+    const oldIds = new Set(fieldPoints.map(p => p.id));
+    const storedIds = new Set(JSON.parse(localStorage.getItem('criticalmap-seen-field-points') || '[]'));
+    const newIds = fieldInitialized ? new Set(points.filter(p => !oldIds.has(p.id)).map(p => p.id)) : new Set(points.filter(p => !storedIds.has(p.id)).map(p => p.id));
+    fieldPoints = points;
+    renderFieldPoints(points, newIds);
+    localStorage.setItem('criticalmap-seen-field-points', JSON.stringify(points.map(p => p.id).slice(-300)));
+    if (newIds.size && fieldInitialized) {
+      const newest = points.find(p => p.id === [...newIds].at(-1));
+      if (newest) { map.setView([newest.lat, newest.lng], Math.max(map.getZoom(), 13), { animate: true }); }
+    }
+    fieldInitialized = true;
+  } catch (error) { console.warn('field points unavailable', error); }
+}
+loadFieldPoints();
+setInterval(loadFieldPoints, 15000);
+

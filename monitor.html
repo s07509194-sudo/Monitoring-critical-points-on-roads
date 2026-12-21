@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>إضافة نقطة ميدانية | لوحة النقاط الحرجة</title>
+  <link rel="icon" href="img/logo.png">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+  <link rel="stylesheet" href="css/monitor.css">
+</head>
+<body>
+  <main class="monitor-shell">
+    <header class="monitor-top">
+      <a class="back-link" href="/">العودة إلى الخريطة</a>
+      <div class="brand-mini"><img src="img/logo.png" alt="شعار أمانة المدينة المنورة"><div><strong>بلاغ ميداني</strong><span>إضافة نقطة إلى خريطة النقاط الحرجة</span></div></div>
+    </header>
+    <section class="intro-card">
+      <span class="eyebrow">رابط المراقب الخارجي</span>
+      <h1>أضف نقطة جديدة من الموقع</h1>
+      <p>حدد المكان، اكتب وصف الحالة، وأرفق صورًا واضحة، وستظهر الإضافة مباشرة على الخريطة الرئيسية بعد الحفظ</p>
+    </section>
+    <form id="monitorForm" class="monitor-form">
+      <section class="form-card">
+        <div class="section-title"><span>01</span><div><h2>بيانات المراقب</h2><p>اكتب بيانات التواصل الأساسية</p></div></div>
+        <div class="fields two-cols">
+          <label>اسم المراقب<input name="monitorName" required maxlength="120" placeholder="مثال، أحمد محمد"></label>
+          <label>رقم التواصل، اختياري<input name="phone" maxlength="40" placeholder="05xxxxxxxx"></label>
+        </div>
+      </section>
+      <section class="form-card">
+        <div class="section-title"><span>02</span><div><h2>موقع النقطة</h2><p>استخدم الخريطة أو اكتب الإحداثيات مباشرة</p></div></div>
+        <div class="location-tools"><button type="button" class="secondary-btn" id="locateBtn">استخدام موقعي الحالي</button><span id="locationStatus">اضغط على الخريطة لتحديد الموقع</span></div>
+        <div id="monitorMap"></div>
+        <div class="fields two-cols coords"><label>خط العرض<input id="lat" name="lat" type="number" step="any" required placeholder="24.47"></label><label>خط الطول<input id="lng" name="lng" type="number" step="any" required placeholder="39.60"></label></div>
+      </section>
+      <section class="form-card">
+        <div class="section-title"><span>03</span><div><h2>تفاصيل الحالة</h2><p>صف المشكلة كما تراها في الموقع</p></div></div>
+        <label>مستوى الخطورة<select name="severity"><option value="high">عالية الخطورة</option><option value="medium" selected>متوسطة الخطورة</option><option value="low">منخفضة الخطورة</option></select></label>
+        <label>وصف النقطة<textarea name="description" required minlength="8" maxlength="2000" rows="5" placeholder="اكتب وصفًا واضحًا للمشكلة، مثل تجمع مياه، هبوط، عائق أو ضرر في الطريق"></textarea></label>
+        <label class="upload-box"><span class="upload-icon">＋</span><strong>أرفق صور الموقع</strong><small>حتى 6 صور، بصيغة JPG أو PNG أو WEBP، الحد الأقصى 5 ميجابايت للصورة</small><input id="photos" name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple></label>
+        <div id="photoPreview" class="photo-preview"></div>
+      </section>
+      <div class="form-actions"><span id="formMessage" role="status"></span><button class="primary-btn" type="submit" id="submitBtn">إرسال النقطة إلى الخريطة <span>←</span></button></div>
+    </form>
+  </main>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+  <script src="js/monitor.js" type="module"></script>
+</body>
+</html>
