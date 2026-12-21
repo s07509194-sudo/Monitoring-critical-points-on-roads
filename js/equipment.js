@@ -63,12 +63,12 @@ export function renderEquipment(sel,onChange){
   box.querySelectorAll('button').forEach(b=>b.onclick=()=>{company=b.dataset.c;onChange()});
 }
 
-// عرض معدات الأنفاق التابعة لشركة رايات عند تفعيل زرها من شريط الشركات.
-export function renderTunnelEquipment(items){
+// عرض معدات الأنفاق التابعة للشركة المختارة من شريط الشركات.
+export function renderTunnelEquipment(items,companyName='رايات'){
   const box=document.getElementById('eqTable');
-  const rows=items.filter(d=>/رايات/i.test(String(d.company||'')));
+  const rows=items.filter(d=>String(d.company||'').includes(companyName));
   const n=v=>Number(v)||0, total=k=>rows.reduce((t,d)=>t+n(d[k]),0);
-  box.innerHTML=`<div class="em-kpi"><span style="--k:#ea580c"><b>${rows.length}</b><em>نفق رايات</em></span><span style="--k:#7c3aed"><b>${total('totalEquipment')}</b><em>إجمالي المعدات</em></span></div>
+  box.innerHTML=`<div class="em-kpi"><span style="--k:#ea580c"><b>${rows.length}</b><em>نفق ${companyName}</em></span><span style="--k:#7c3aed"><b>${total('totalEquipment')}</b><em>إجمالي المعدات</em></span></div>
   <table class="tn-table rayat-table"><tr><th>النفق</th><th>مضخات</th><th>مولدات</th><th>وايت شفط</th><th>إجمالي المعدات</th></tr>
   ${rows.map(d=>`<tr><th class="tn">${tShort(d.name)}</th><td>${n(d.pumps)}</td><td>${n(d.generators)}</td><td>${n(d.vacuumTrucks)}</td><td>${n(d.totalEquipment)}</td></tr>`).join('')}
   <tr class="rayat-total"><th>الإجمالي</th><td>${total('pumps')}</td><td>${total('generators')}</td><td>${total('vacuumTrucks')}</td><td>${total('totalEquipment')}</td></tr></table>`;
