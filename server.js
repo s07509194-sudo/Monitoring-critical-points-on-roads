@@ -15,6 +15,15 @@ let schemaPromise;
 
 app.use(express.json({ limit: '24mb' }));
 app.use(express.urlencoded({ extended: true, limit: '24mb' }));
+const allowedOrigin = process.env.FRONTEND_ORIGIN || 'https://s07509194-sudo.github.io';
+app.use((req, res, next) => {
+  res.setHeader('Access-Control-Allow-Origin', allowedOrigin);
+  res.setHeader('Vary', 'Origin');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+  if (req.method === 'OPTIONS') return res.sendStatus(204);
+  next();
+});
 app.use(express.static(__dirname, { extensions: ['html'] }));
 
 async function getPool() {

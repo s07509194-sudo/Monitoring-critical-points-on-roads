@@ -70,3 +70,8 @@ npm start
 رابط المراقبين، `https://criticalmap-aqa5feru.manus.space/monitor`
 
 تحتاج النسخة المنشورة حاليًا إلى صلاحية دخول Manus، وعند جعل الموقع عامًا يصبح رابط المراقبين متاحًا للأفراد الخارجيين دون تسجيل دخول
+
+
+## نسخة GitHub Pages الجاهزة
+
+تستخدم نسخة GitHub Pages الجاهزة عنوان API التالي، `https://criticalmap-aqa5feru.manus.space`، ورابط المراقبين الثابت هو `https://s07509194-sudo.github.io/Monitoring-critical-points-on-roads/monitor.html`، ولا تغيّر قيمة `js/config.js` إلا عند نقل الخادم إلى استضافة أخرى

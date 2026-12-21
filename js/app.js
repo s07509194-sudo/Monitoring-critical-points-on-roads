@@ -744,7 +744,8 @@ function renderFieldPoints(points, newIds = new Set()) {
 }
 async function loadFieldPoints() {
   try {
-    const response = await fetch('/api/submissions', { cache: 'no-store' });
+    const API_BASE = (window.CRITICAL_API_BASE || '').replace(/\/$/, '');
+    const response = await fetch(`${API_BASE}/api/submissions`, { cache: 'no-store' });
     if (!response.ok) throw new Error('field points request failed');
     const payload = await response.json();
     const points = Array.isArray(payload.points) ? payload.points : [];

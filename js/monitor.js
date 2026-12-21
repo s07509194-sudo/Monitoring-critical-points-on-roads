@@ -1,3 +1,4 @@
+const API_BASE = (window.CRITICAL_API_BASE || '').replace(/\/$/, '');
 const form = document.querySelector('#monitorForm');
 const latInput = document.querySelector('#lat');
 const lngInput = document.querySelector('#lng');
@@ -48,7 +49,7 @@ form.addEventListener('submit', async (event) => {
   const data = Object.fromEntries(new FormData(form).entries());
   data.photos = photoData;
   try {
-    const response = await fetch('/api/submissions', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
+    const response = await fetch(`${API_BASE}/api/submissions`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || 'تعذر حفظ النقطة');
     form.innerHTML = `<div class="success-state"><div class="success-mark">✓</div><span class="eyebrow">تم الاستلام بنجاح</span><h2>ظهرت النقطة على الخريطة</h2><p>شكرًا ${result.point.monitorName}، تم تسجيل النقطة رقم <strong>${result.point.id}</strong>، ستظهر الآن بعلامة وامضة في لوحة المتابعة</p><a class="primary-btn" href="/">فتح الخريطة الرئيسية <span>←</span></a><button class="secondary-btn" type="button" id="newPoint">إضافة نقطة أخرى</button></div>`;
