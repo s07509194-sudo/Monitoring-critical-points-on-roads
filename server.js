@@ -129,7 +129,7 @@ function rowToPoint(row) {
     lng: Number(row.lng),
     photos: Array.isArray(row.photos) ? row.photos : (typeof row.photos === 'string' ? JSON.parse(row.photos || '[]') : []),
     createdAt: new Date(row.created_at).toISOString(),
-    status: row.status || 'approved',
+    status: row.status === 'approved' ? 'approved' : row.status === 'pending' ? 'pending' : row.status === 'rejected' ? 'rejected' : 'pending',
     reviewNote: row.review_note || '',
     approvedAt: row.approved_at ? new Date(row.approved_at).toISOString() : null,
     autoAssignment: typeof row.auto_assignment === 'string' ? JSON.parse(row.auto_assignment || 'null') : (row.auto_assignment || null)
@@ -152,7 +152,7 @@ async function insertPoint(point) {
     return;
   }
   await database.execute(
-    'INSERT INTO field_submissions (id, monitor_name, phone, description, contractor, equipment_count, equipment_types, challenges, lessons_learned, severity, lat, lng, photos, status, review_note, approved_at, auto_assignment, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    'INSERT INTO field_submissions (id, monitor_name, phone, description, contractor, equipment_count, equipment_types, challenges, lessons_learned, severity, lat, lng, photos, status, review_note, approved_at, auto_assignment, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
     [point.id, point.monitorName, point.phone || null, point.description, point.contractor, point.equipmentCount, point.equipmentTypes, point.challenges || null, point.lessonsLearned || null, point.severity, point.lat, point.lng, JSON.stringify(point.photos), point.status || 'pending', point.reviewNote || null, point.approvedAt ? new Date(point.approvedAt).toISOString().slice(0, 23).replace('T', ' ') : null, JSON.stringify(point.autoAssignment || null), new Date(point.createdAt).toISOString().slice(0, 23).replace('T', ' ')]
   );
 }
@@ -318,7 +318,7 @@ app.post('/api/submissions', async (req, res) => {
 app.put('/api/submissions/:id', async (req, res) => {
   try {
     const id = cleanText(req.params.id, 64);
-    const status = req.body?.status === 'approved' ? 'approved' : null;
+    const status = req.body?.status === 'approved' ? 'approved' : req.body?.status === 'rejected' ? 'rejected' : null;
     if (!status) return res.status(400).json({ error: 'حالة الاعتماد غير صحيحة' });
     const point = await updatePointStatus(id, status);
     if (!point) return res.status(404).json({ error: 'النقطة غير موجودة' });
@@ -331,6 +331,17 @@ app.put('/api/submissions/:id', async (req, res) => {
 });
 
 app.delete('/api/submissions/:id', async (req, res) => {
+  try {
+    const deleted = await deletePoint(cleanText(req.params.id, 64));
+    if (!deleted) return res.status(404).json({ error: 'النقطة غير موجودة' });
+    res.json({ ok: true });
+  } catch (error) {
+    console.error('delete submission failed', error);
+    res.status(500).json({ error: 'تعذر حذف النقطة' });
+  }
+});
+
+app.post('/api/submissions/:id/delete', async (req, res) => {
   try {
     const deleted = await deletePoint(cleanText(req.params.id, 64));
     if (!deleted) return res.status(404).json({ error: 'النقطة غير موجودة' });

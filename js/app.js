@@ -744,7 +744,7 @@ let fieldPoints = [];
 let fieldInitialized = false;
 const FIELD_SEVERITY = { high: { label: 'عالية الخطورة', color: '#ff4d7d' }, medium: { label: 'متوسطة الخطورة', color: '#b58cff' }, low: { label: 'منخفضة الخطورة', color: '#43d9c3' } };
 const fieldEsc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
-const fieldStatus = p => p.status === 'pending' ? 'pending' : p.status === 'rejected' ? 'rejected' : 'approved';
+const fieldStatus = p => p.status === 'approved' ? 'approved' : p.status === 'rejected' ? 'rejected' : 'pending'; // أي حالة أخرى (مثل new القديمة) تُعامل كمعلّقة بانتظار الاعتماد، ولا تظهر على الخريطة ولا تدخل في عدّاد النقاط الحرجة
 const PHOTO_PHASES = { before: 'قبل الحالة', during: 'أثناء الحالة', after: 'بعد الحالة', unspecified: 'صورة مرفقة' };
 function photoRecord(photo) { return typeof photo === 'string' ? { src: photo, phase: 'unspecified', phaseLabel: 'صورة مرفقة' } : (photo || {}); }
 function photoMeta(photo) {
@@ -789,26 +789,118 @@ function fieldPopupHtml(p) {
   let audioContext;
   let audioUnlocked = false;
   let queuedFieldAlarm = false;
-  function playFieldAlarm(force = false) {
-    if (!force && !audioUnlocked) { queuedFieldAlarm = true; return; }
+  // ملف صوت تحذيري حقيقي (صافرة طالعة نازلة ×3) — تشغيله عبر <audio> يعمل حتى
+  // لو التاب مش نشط، عكس WebAudio اللي بيعلّق في الخلفية. يُفتح الصوت بأول تفاعل.
+  const alarmAudio = new Audio('audio/alarm.wav');
+  alarmAudio.preload = 'auto';
+  function playSirenFallback() {
     try {
       audioContext ||= new (window.AudioContext || window.webkitAudioContext)();
-      if (audioContext.state === 'suspended') { queuedFieldAlarm = true; return audioContext.resume().then(() => playFieldAlarm(true)); }
+      if (audioContext.state === 'suspended') return audioContext.resume().then(() => playSirenFallback());
       const now = audioContext.currentTime;
-      [0, .22, .44].forEach((offset, i) => { const osc = audioContext.createOscillator(), gain = audioContext.createGain(); osc.type = i === 1 ? 'square' : 'sine'; osc.frequency.value = i === 1 ? 660 : 880; gain.gain.setValueAtTime(.0001, now + offset); gain.gain.exponentialRampToValueAtTime(.17, now + offset + .03); gain.gain.exponentialRampToValueAtTime(.0001, now + offset + .18); osc.connect(gain).connect(audioContext.destination); osc.start(now + offset); osc.stop(now + offset + .2); });
-      queuedFieldAlarm = false;
+      [0, .55, 1.1].forEach((offset) => {
+        const osc = audioContext.createOscillator(), gain = audioContext.createGain();
+        osc.type = 'sawtooth';
+        const t0 = now + offset, t1 = t0 + .22, t2 = t0 + .44;
+        osc.frequency.setValueAtTime(620, t0);
+        osc.frequency.exponentialRampToValueAtTime(1180, t1);
+        osc.frequency.exponentialRampToValueAtTime(620, t2);
+        gain.gain.setValueAtTime(.0001, t0);
+        gain.gain.exponentialRampToValueAtTime(.16, t0 + .04);
+        gain.gain.setValueAtTime(.16, t0 + .36);
+        gain.gain.exponentialRampToValueAtTime(.0001, t2);
+        osc.connect(gain).connect(audioContext.destination);
+        osc.start(t0); osc.stop(t2 + .02);
+      });
     } catch (error) { console.warn('field alarm unavailable', error); }
+  }
+  function playFieldAlarm(force = false) {
+    if (!force && !audioUnlocked) { queuedFieldAlarm = true; return; }
+    queuedFieldAlarm = false;
+    try {
+      alarmAudio.currentTime = 0;
+      const played = alarmAudio.play();
+      if (played && played.catch) played.catch(() => playSirenFallback());
+    } catch (error) { playSirenFallback(); }
+  }
+  // إشعار نظام (يظهر فوق التطبيقات حتى لو المستخدم في تاب تاني في كروم)
+  function showSystemNotification(p) {
+    try {
+      if (!('Notification' in window) || Notification.permission !== 'granted') return;
+      const isPending = fieldStatus(p) === 'pending';
+      const n = new Notification('نقطة ميدانية جديدة', {
+        body: `${p.monitorName || 'مراقب ميداني'} — ${isPending ? 'بانتظار اعتمادك' : 'تمت إضافتها'} (${p.id || ''})`,
+        tag: 'field-point-' + (p.id || Date.now()),
+        requireInteraction: true
+      });
+      n.onclick = () => { window.focus(); n.close(); };
+    } catch (error) { console.warn('system notification unavailable', error); }
+  }
+  function requestNotificationPermission() {
+    try {
+      if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission().catch(() => {});
+    } catch (error) { /* ignore */ }
   }
   document.addEventListener('pointerdown', () => {
     audioContext ||= new (window.AudioContext || window.webkitAudioContext)();
     audioUnlocked = true;
+    requestNotificationPermission();
+    // تجهيز ملف الصوت (تحميل مسبق) حتى يعمل فورًا عند أي تنبيه لاحق
+    alarmAudio.load();
     if (audioContext.state === 'suspended') audioContext.resume().then(() => { if (queuedFieldAlarm) playFieldAlarm(true); });
     else if (queuedFieldAlarm) playFieldAlarm(true);
   }, { once: false });
+  // لما المستخدم يرجع للتاب: شغّل أي تنبيه اتحفظ أثناء غيابه
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && queuedFieldAlarm) playFieldAlarm(true);
+  });
+  // عامل خلفي (Worker) يستطلع الخادم حتى لو التاب مش نشط — أهم جزء لشغل التنبيه
+  // وانت شغال في تاب تاني. عند اكتشاف نقطة جديدة: صوت + إشعار نظام + إشعار صفحة.
+  let alarmWorker = null;
+  try {
+    alarmWorker = new Worker('js/alarm-worker.js');
+    alarmWorker.onmessage = (e) => {
+      const msg = e.data || {};
+      if (msg.type !== 'new-points' || !Array.isArray(msg.points) || !msg.points.length) return;
+      msg.points.forEach((p) => { showFieldNotice(p); showSystemNotification(p); });
+      loadFieldPoints();
+    };
+    const seedIds = JSON.parse(localStorage.getItem('criticalmap-seen-field-points') || '[]');
+    alarmWorker.postMessage({ type: 'seed', ids: seedIds });
+    alarmWorker.postMessage({ type: 'start', base: (window.CRITICAL_API_BASE || '').replace(/\/$/, ''), intervalMs: 10000 });
+  } catch (error) { console.warn('background alarm worker unavailable', error); }
+  // زر «تفعيل التنبيه»: يشغّل الصوت التحذيري فورًا + يطلب إذن إشعارات النظام،
+  // عشان التنبيه يوصل حتى لو المستخدم شغال في تاب تاني في كروم.
+  const alarmBtn = $('alarmEnableBtn');
+  function refreshAlarmBtn() {
+    if (!alarmBtn) return;
+    const granted = ('Notification' in window) && Notification.permission === 'granted';
+    alarmBtn.textContent = (audioUnlocked && granted) ? '🔔 التنبيه مفعّل' : '🔔 تفعيل التنبيه';
+    alarmBtn.title = (audioUnlocked && granted)
+      ? 'التنبيه الصوتي وإشعارات النظام مفعّلة — ستصلك تنبيهات النقاط الجديدة حتى في تاب آخر'
+      : 'اضغط لتفعيل التنبيه الصوتي وإشعارات النظام حتى لو كنت في تاب آخر';
+  }
+  alarmBtn?.addEventListener('click', async () => {
+    audioContext ||= new (window.AudioContext || window.webkitAudioContext)();
+    audioUnlocked = true;
+    try { await audioContext.resume(); } catch (e) { /* ignore */ }
+    alarmAudio.load();
+    try { alarmAudio.currentTime = 0; await alarmAudio.play(); } catch (e) { playSirenFallback(); }
+    try {
+      if ('Notification' in window && Notification.permission === 'default') await Notification.requestPermission();
+    } catch (e) { /* ignore */ }
+    refreshAlarmBtn();
+  });
+  refreshAlarmBtn();
+  if ('Notification' in window && Notification.permission === 'granted') {
+    // إذن الإشعارات موجود من قبل — فعّل الصوت عند أول تفاعل (pointerdown أعلاه) وحدّث الزر
+    document.addEventListener('pointerdown', refreshAlarmBtn, { once: true });
+  }
 function showFieldNotice(p) {
   const notice = $('fieldNotice');
   if (!notice) return;
-  notice.innerHTML = `<span class="notice-dot"></span><strong>تقرير حالة مطرية جديد</strong><span>${fieldEsc(p.monitorName || 'مراقب ميداني')}، بانتظار اعتمادك</span><button type="button" class="notice-report-btn" data-field-report="${fieldEsc(p.id)}">إنشاء التقرير</button><button type="button" class="notice-close-btn" aria-label="إغلاق">×</button>`;
+  const isPending = fieldStatus(p) === 'pending';
+  notice.innerHTML = `<span class="notice-dot"></span><strong>تقرير حالة مطرية جديد</strong><span>${fieldEsc(p.monitorName || 'مراقب ميداني')}${isPending ? '، بانتظار اعتمادك' : '، تمت إضافته'}</span><button type="button" class="notice-report-btn" data-field-report="${fieldEsc(p.id)}">إنشاء التقرير</button><button type="button" class="notice-close-btn" aria-label="إغلاق">×</button>`;
   notice.classList.add('is-visible');
   notice.querySelector('.notice-close-btn')?.addEventListener('click', () => notice.classList.remove('is-visible'), { once: true });
   clearTimeout(notice._timer); notice._timer = setTimeout(() => notice.classList.remove('is-visible'), 12000);
@@ -825,6 +917,7 @@ function renderFieldPoints(points, newIds = new Set()) {
   points.filter(p => fieldStatus(p) === 'pending').forEach((p) => {
     const marker = L.marker([p.lat, p.lng], { zIndexOffset: 1900, icon: L.divIcon({ className: 'field-pending-wrap', html: `<div class="field-pending-pin"><span>؟</span></div>`, iconSize: [38, 38], iconAnchor: [19, 19] }) });
     marker.bindPopup(() => fieldPopupHtml(p), { maxWidth: 560, minWidth: 340 }).addTo(fieldPendingLayer);
+    if (newIds.has(p.id)) setTimeout(() => showFieldNotice(p), 80);
   });
 }
 function focusFieldPoint(id) {
@@ -844,7 +937,20 @@ async function reviewFieldPoint(id, action) {
   const API_BASE = (window.CRITICAL_API_BASE || '').replace(/\/$/, '');
   const card = document.querySelector(`[data-field-id="${CSS.escape(id)}"]`); card?.classList.add('is-busy');
   try {
-    const response = await fetch(`${API_BASE}/api/submissions/${encodeURIComponent(id)}`, action === 'approve' ? { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: 'approved' }) } : { method: 'DELETE' });
+    let response;
+    if (action === 'approve') {
+      response = await fetch(`${API_BASE}/api/submissions/${encodeURIComponent(id)}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: 'approved' }) });
+    } else {
+      response = await fetch(`${API_BASE}/api/submissions/${encodeURIComponent(id)}`, { method: 'DELETE' });
+      if (response.status === 404) {
+        const alt = await fetch(`${API_BASE}/api/submissions/${encodeURIComponent(id)}/delete`, { method: 'POST' });
+        if (alt.ok) response = alt;
+        else {
+          const rejected = await fetch(`${API_BASE}/api/submissions/${encodeURIComponent(id)}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: 'rejected' }) });
+          if (rejected.ok) response = rejected;
+        }
+      }
+    }
     const result = await response.json().catch(() => ({})); if (!response.ok) throw new Error(result.error || 'تعذر تنفيذ العملية');
     await loadFieldPoints(); toggleFieldReview(true);
   } catch (error) { alert(error.message); card?.classList.remove('is-busy'); }
