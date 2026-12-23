@@ -16,11 +16,12 @@ function zoom(p){
   open={p,parent:p.parentElement};redraw(p,s);
 }
 document.querySelectorAll('.panel').forEach(p=>{
-  if(!p.querySelector('canvas,#eqTable'))return;
+  const isSeason=p.classList.contains('season-success-panel');
+  if(!p.querySelector('canvas,#eqTable')&&!isSeason)return;
   const b=document.createElement('button');
   b.type='button';b.className='zoom-btn';b.textContent='⤢';b.title='اضغط مرتين للتكبير أو الرجوع';b.setAttribute('aria-label',b.title);
-  b.onclick=e=>{e.stopPropagation();if(e.detail===0)zoom(p)};
-  b.ondblclick=e=>{e.stopPropagation();zoom(p)};
+  if(isSeason){b.title='تكبير مؤشرات قياس الأداء';b.setAttribute('aria-label',b.title);b.onclick=e=>{e.stopPropagation();zoom(p)}}
+  else{b.onclick=e=>{e.stopPropagation();if(e.detail===0)zoom(p)};b.ondblclick=e=>{e.stopPropagation();zoom(p)}}
   p.appendChild(b);
 });
 addEventListener('keydown',e=>{if(e.key==='Escape')close()});

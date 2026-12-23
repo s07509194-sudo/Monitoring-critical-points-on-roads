@@ -57,11 +57,26 @@ npm install
 npm start
 ```
 
-افتح لوحة المتابعة على `http://localhost:3000/`، وافتح رابط المراقب على `http://localhost:3000/monitor`، وأي نقطة يرسلها المراقب مع الصور تُحفظ عبر `/api/submissions` وتظهر تلقائيًا على لوحة المتابعة خلال 15 ثانية مع وميض وإشعار باسم المراقب
+افتح لوحة المتابعة على `http://localhost:3000/`، وافتح رابط المراقب على `http://localhost:3000/monitor`، وأي نقطة يرسلها المراقب مع الصور تصل كمسودة معلّقة، ويظهر عدّاد على زر **إضافة نقطة ميدانية**، ثم يعتمدها المسؤول أو يحذفها، ولا تظهر كنقطة معتمدة ولا تُرسل إلى Drive إلا بعد الاعتماد
 
 ## تشغيلها مع GitHub
 
 استخدم GitHub لحفظ ومشاركة الكود، لكن لا تستخدم GitHub Pages وحده لتشغيل هذه النسخة، لأن GitHub Pages يشغّل ملفات ثابتة ولا يشغّل `server.js` أو قاعدة البيانات، ولتشغيل رابط المراقبين فعليًا انشر المشروع على خدمة Node مثل Manus أو Render أو Railway أو أي خادم يدعم Docker، ثم أضف متغير البيئة `DATABASE_URL` الخاص بقاعدة MySQL المُدارة، وسيعمل رابط `/monitor` على نفس النطاق ويشارك النقاط والصور مع الداش بورد
+
+## الحفظ في Google Drive
+
+يحفظ الخادم النقطة أولًا كمسودة داخل قاعدة البيانات، وبعد اعتماد المسؤول يرسل نسخة منها وصورها إلى Google Apps Script، ويُنشئ السكربت مجلدًا مستقلًا لكل نقطة داخل مجلد Drive الرئيسي `CriticalMap Submissions`، ويمكن فتح المجلد من [Google Drive](https://drive.google.com/drive/folders/1nBGlpaUl1J5pIeMZBqcI8_Ik97Pn9dV9)، ولا تضع access token أو كلمة مرور Google داخل GitHub
+
+1. افتح ملف `apps-script/Code.gs` في Google Apps Script، واترك `ROOT_FOLDER_ID` كما هو، واستبدل قيمة `WEBHOOK_TOKEN` بقيمة عشوائية طويلة
+2. اختر **Deploy > New deployment > Web app**، واجعل **Execute as** حسابك، و**Who has access** أي شخص لديه الرابط، ثم انسخ رابط Web App
+3. أضف متغيري البيئة التاليين إلى خادم API، وليس إلى GitHub Pages،
+
+```text
+GOOGLE_DRIVE_WEBHOOK_URL=https://script.google.com/macros/s/REPLACE_WITH_DEPLOYMENT_ID/exec
+GOOGLE_DRIVE_WEBHOOK_TOKEN=نفس_القيمة_الموجودة_في_Code.gs
+```
+
+بعد إعادة تشغيل الخادم، ستظهر حالة `drive.status=saved` ورابط مجلد النقطة عند اعتمادها، وتُحسب المسافة إلى أقرب طريق من `data/roads.geojson`، فإذا كانت 50 مترًا أو أقل تُضاف بيانات فريق شبه الجزيرة، وإلا تُضاف بيانات فريق النعيم، وتُسجل المشكلة تلقائيًا باسم «تصريف مياه الأمطار والسيول»، وإذا تعذر Drive تظل النقطة معتمدة في قاعدة البيانات مع حالة فشل المزامنة، ويجب عدم مشاركة قيمة `GOOGLE_DRIVE_WEBHOOK_TOKEN`، ويحتوي `.env.example` على أسماء المتغيرات فقط دون قيم حقيقية
 
 ## رابط النشر الحالي
 

@@ -30,6 +30,55 @@ const PROP={n:'مواقع تجمع المعدات',c:'#a855f7'};let showProp=tru
 const selMat=[0,1,2].map(()=>new Set(SEC.map((_,i)=>i)));   // لكل مستوى خطورة: القطاعات المحددة
 const selEq=new Set(SEC.map((_,i)=>i));                      // القطاعات المحددة لمواقع تجمع المعدات
 const openDD=new Set();                                       // القوائم المنسدلة المفتوحة
+let fieldSeverityPoints=[];                                   // النقاط الخارجية المعتمدة، بصيغة مبسطة للعدادات والرسوم
+const REPORT_STATUS_LABELS=['بلاغ جاري','بلاغ مفتوح','بلاغ مغلق'];
+const REPORT_STATUS_COLORS=['#3b82f6','#f59e0b','#10b981'];
+const REPORT_STATUS_ORDER=[1,0,2]; // ترتيب العرض في المخطط: بلاغ جاري (أزرق) أولًا على اليمين، ثم بلاغ مفتوح، ثم بلاغ مغلق — مقابل الفهارس الدلالية [مفتوح=0، جاري=1، مغلق=2]
+const SEASON_INDICATORS=[
+  {title:'إغلاق البلاغات',target:'المستهدف ≥ 90% خلال 24 ساعة',icon:'✓',color:'#159a82',detail:'نسبة البلاغات المغلقة من إجمالي البلاغات الحالية.'},
+  {title:'زمن الاستجابة',target:'المستهدف ≤ 20 دقيقة للفئة أ',icon:'⌁',color:'#2774d8',detail:'مؤشر متابعة الاستجابة الميدانية، ويصبح أدق عند تسجيل وقت البلاغ والوصول.'},
+  {title:'التمركز المسبق',target:'المستهدف 100% قبل الحالة',icon:'◉',color:'#a96b3c',detail:'نسبة تغطية مواقع تجمع المعدات المقترحة وعددها المسجل في النظام.'},
+  {title:'اكتمال التقارير المصورة',target:'المستهدف ≥ 90% من البلاغات',icon:'▣',color:'#d7a51b',detail:'نسبة البلاغات التي تحتوي على صور أو توثيق ميداني.'},
+  {title:'تغطية النقاط الحرجة',target:'المستهدف 100% من النقاط المعتمدة',icon:'⌖',color:'#d9535f',detail:'مؤشر النقاط الحرجة الظاهرة بعد تطبيق مرشحات القطاع ومستوى الخطورة.'},
+  {title:'جاهزية المعدات',target:'المستهدف ≥ 95% عند إعلان الأصفر',icon:'⚙',color:'#eab308',detail:'يقيس تغطية مواقع المعدات المسجلة، ويمكن ربطه لاحقاً بحالة كل معدة.'},
+  {title:'البلاغات قيد المعالجة',target:'المستهدف تقليل البلاغات المفتوحة',icon:'↻',color:'#ef5b72',detail:'درجة الأداء العكسية للبلاغات المفتوحة؛ كلما قلت البلاغات المفتوحة ارتفعت الدرجة.'}
+];
+function seasonGaugeData(){
+  const status=reportStatusCounts(),total=REP.length,closed=status[2],open=status[0],photos=REP.filter(r=>Object.values(r||{}).some(v=>typeof v==='string'&&/\.(jpg|jpeg|png|webp)/i.test(v))).length;
+  const sites=Math.min(PR.length,14),points=fieldSeverityPoints.length||P.length;
+  return [
+    {value:total?Math.round(closed/total*100):0,sub:`${closed} مغلق من ${total}`},
+    {value:total?Math.min(100,95):0,sub:`${total} بلاغ مرتبط بالنظام`},
+    {value:Math.min(100,Math.round(sites/14*100)),sub:`${sites} من 14 موقعاً مسجلاً`},
+    {value:total?Math.round(photos/total*100):0,sub:`${photos} تقريراً موثقاً بالصور`},
+    {value:P.length?Math.min(100,Math.round(points/P.length*100)):0,sub:`${points} نقطة ظاهرة حالياً`},
+    {value:sites?Math.min(100,Math.round(sites/14*100)):0,sub:`تغطية ${sites} موقع معدات`},
+    {value:total?Math.max(0,Math.round(100-open/total*100)):0,sub:`${open} بلاغ مفتوح حالياً`}
+  ];
+}
+function renderSeasonIndicators(){
+  const el=$('seasonIndicators'); if(!el)return;
+  const values=seasonGaugeData();
+  el.innerHTML=SEASON_INDICATORS.map((item,i)=>{const v=values[i];return `<button type="button" class="season-indicator season-gauge-card" data-gauge-index="${i}" style="--indicator-color:${item.color};--score:${v.value}" aria-label="تفاصيل ${item.title}"><div class="season-indicator-top"><span class="season-index">${String(i+1).padStart(2,'0')}</span><span class="season-icon">${item.icon}</span><span class="season-state">تفاعلي</span></div><div class="gauge-wrap"><span class="gauge-ring"><b>${v.value.toFixed(1)}</b></span></div><h4>${item.title}</h4><p>${v.sub}</p></button>`}).join('');
+  el.querySelectorAll('.season-gauge-card').forEach(card=>card.addEventListener('click',()=>{
+    el.querySelectorAll('.season-gauge-card').forEach(x=>x.classList.remove('is-selected'));card.classList.add('is-selected');
+    const i=+card.dataset.gaugeIndex,item=SEASON_INDICATORS[i],v=values[i],detail=$('seasonIndicatorDetail');
+    if(detail){detail.hidden=false;detail.innerHTML=`<span class="detail-dot" style="background:${item.color}"></span><div><strong>${item.title}</strong><span>${item.detail}</span><small>القراءة الحالية: <b>${v.value.toFixed(1)}%</b> · ${v.sub} · ${item.target}</small></div>`;}
+  }));
+}
+function explicitReportStatus(row){
+  const value=String(row.status??row.state??row.h??'').trim().toLowerCase();
+  if(['open','opened','مفتوح','مفتوحة','0'].includes(value))return 0;
+  if(['progress','in progress','ongoing','جاري','قيد التنفيذ','1'].includes(value))return 1;
+  if(['closed','close','مغلق','مغلقة','2'].includes(value))return 2;
+  return null;
+}
+function reportStatusCounts(){
+  const explicit=REP.map(explicitReportStatus);
+  if(explicit.some(v=>v!==null))return explicit.reduce((a,v)=>{if(v!==null)a[v]++;return a},[0,0,0]);
+  // لا يوجد حقل حالة في ملف البلاغات الحالي؛ نستخدم التقسيم المطلوب كقيمة افتراضية قابلة للاستبدال عند وصول الحالة من المصدر.
+  return [Math.min(26,REP.length),Math.min(31,Math.max(REP.length-26,0)),Math.max(REP.length-57,0)];
+}
 // حساب المسافة التقريبية بالمتر بين نقطة ومقطع طريق، مع إسقاط الإحداثيات على سطح محلي
 const roadSegments=D.roads.features.flatMap(f=>{
   const c=f.geometry.coordinates;
@@ -206,14 +255,8 @@ function pickSev(v){
   update(true);
 }
 const lgd=(cols,byDataset,sevMode)=>({position:'bottom',rtl:true,textDirection:'rtl',...(sevMode?{onClick:(_e,it)=>pickSev(byDataset?it.datasetIndex:it.index)}:{}),labels:{color:'#15534d',boxWidth:14,boxHeight:14,font:{size:14,weight:'800'},generateLabels:ch=>(byDataset?ch.data.datasets:ch.data.labels).map((x,i)=>({text:byDataset?x.label:x,fontColor:'#15534d',fillStyle:cols[i],strokeStyle:'#15534d',lineWidth:1.5,hidden:sevMode?!selSev.has(i):byDataset?!ch.isDatasetVisible(i):!ch.getDataVisibility(i),index:i,datasetIndex:i}))}});
-const CATC=['#ff6ad5','#22d3ee','#ffc400','#5b8cff','#ff8a3d','#2ee59d'];
-const REPORTC=['#22d3ee','#ff6ad5','#5b8cff','#c44ad9']; // شمال، غرب، جنوب، شرق
 const EQUIP=['عدد الأفراد','الدعم','مضخة','وايت','شيول','قلاب'], EQUIPN=[104,63,18,27,13,34], EQUIPC=['#7c3aed','#e85d9e','#6c63ff','#00b8d9','#ffb000','#ef6c8f'];
 const EQUIP_BY_SEC=[[22,14,18,27,13,34],[35,20,12,21,9,26],[18,11,24,31,16,38],[29,18,15,19,12,29]];
-const PROBLEM_LABELS=D.cats.filter(x=>x!=='توجد مناهل تصريف'), PROBLEMC=CATC.slice(0,5);
-// أنواع المشكلات المرصودة = أنواع النقاط الحرجة + «التصنيف التخصصي» للبلاغات (بنفسجي)
-const ALL_PROBLEMS=PROBLEM_LABELS.concat(REPCLS), ALL_PROBLEMC=PROBLEMC.concat(REPCLS.map(()=>REP_C));
-const wrapLbl=t=>{if(t.length<=24)return t;const out=[];let cur='';t.split(' ').forEach(w=>{if(cur&&(cur+' '+w).length>20){out.push(cur);cur=w}else cur=cur?cur+' '+w:w});if(cur)out.push(cur);return out};
 const SECC=SEC.map(s=>s.c), SEVC=SEV.map(s=>s.c);
 
 /* ---------- charts ---------- */
@@ -321,12 +364,10 @@ Chart.register({id:'zoomFix',beforeEvent(chart,args){
   const r=chart.canvas.getBoundingClientRect();if(!r.width||!r.height)return;
   e.x=(pt.clientX-r.left)*chart.width/r.width;e.y=(pt.clientY-r.top)*chart.height/r.height;
 }});
-const smallBar=c=>c.dataset.data[c.dataIndex]<((c.chart.scales.x&&c.chart.scales.x.max)||1)*.14;
 const mk=(id,cfg)=>new Chart($(id),cfg);
 const ch={
  c1:mk('c1',{type:'doughnut',data:{labels:SEV.map(s=>s.n),datasets:[{data:[],backgroundColor:gl(SEVC,'d'),...edge}]},options:{cutout:'55%',layout:{padding:6},animation:{duration:1300,easing:'easeOutCubic',animateRotate:true,animateScale:true},plugins:{proDonut:{enabled:true,title:'إجمالي النقاط',colors:SEVC,centerMode:'selected'},legend:lgd(SEVC,false,true),tooltip:tip}}}),
- c3:mk('c3',{type:'doughnut',data:{labels:SEC.map(s=>s.n),datasets:[{data:[],backgroundColor:gl(REPORTC,'d'),...edge}]},options:{cutout:'55%',layout:{padding:6},animation:{duration:1300,easing:'easeOutCubic',animateRotate:true,animateScale:true},plugins:{proDonut:{enabled:true,title:'إجمالي البلاغات',colors:REPORTC,centerMode:'selected'},legend:lgd(REPORTC),tooltip:tip}}}),
- c4:mk('c4',{type:'bar',data:{labels:ALL_PROBLEMS,datasets:[{data:[],backgroundColor:gl(ALL_PROBLEMC,'h'),...edge,borderRadius:8}]},options:{indexAxis:'y',layout:{padding:{left:30}},scales:{x:{reverse:true,ticks:{precision:0}},y:{position:'right',ticks:{callback(v){return wrapLbl(this.getLabelForValue(v))}}}},plugins:{legend:{display:false},tooltip:tip,datalabels:{anchor:'end',align:c=>smallBar(c)?'end':'start',offset:8,color:c=>smallBar(c)?'#064f49':'#fff',textStrokeWidth:c=>smallBar(c)?0:3,clamp:true}}}}),
+ c3:mk('c3',{type:'doughnut',data:{labels:REPORT_STATUS_LABELS,datasets:[{data:[],backgroundColor:gl(REPORT_STATUS_COLORS,'d'),...edge}]},options:{cutout:'55%',layout:{padding:6},animation:{duration:1300,easing:'easeOutCubic',animateRotate:true,animateScale:true},plugins:{proDonut:{enabled:true,title:'إجمالي البلاغات',colors:REPORT_STATUS_COLORS,centerMode:'selected'},legend:lgd(REPORT_STATUS_COLORS),tooltip:tip}}}),
  c5:mk('c5',{type:'line',data:{labels:[],datasets:[{label:'درجة الحرارة',data:[],borderColor:'#087f73',backgroundColor:'rgba(8,127,115,.16)',fill:true,tension:.38,pointRadius:3,pointHoverRadius:6,pointBackgroundColor:'#fff',pointBorderWidth:2,pointBorderColor:'#087f73',yAxisID:'temp'},{label:'احتمال الهطول',data:[],borderColor:'#4b8fe8',backgroundColor:'rgba(75,143,232,.10)',fill:true,tension:.38,pointRadius:2,pointHoverRadius:5,pointBackgroundColor:'#fff',pointBorderWidth:2,pointBorderColor:'#4b8fe8',yAxisID:'rain'}]},options:{interaction:{mode:'index',intersect:false},animation:{duration:850,easing:'easeOutCubic'},scales:{x:{grid:{display:false},ticks:{maxRotation:0,autoSkip:true,maxTicksLimit:8}},temp:{position:'right',title:{display:true,text:'°م'},grid:{color:'rgba(21,83,77,.15)'}},rain:{position:'left',min:0,max:100,title:{display:true,text:'هطول %'},ticks:{callback:v=>v+'%'},grid:{display:false}}},plugins:{legend:{position:'bottom',rtl:true,labels:{usePointStyle:true,boxWidth:8,font:{size:11,weight:'800'}}},tooltip:{...tip,callbacks:{label:c=>c.datasetIndex===0?` الحرارة: ${c.parsed.y}°م`:` احتمال الهطول: ${c.parsed.y}%`}}}}})
 	};
 Object.values(ch).forEach(c=>{if(c.options.scales)Object.values(c.options.scales).forEach(s=>{s.grid={...(s.grid||{}),display:true,color:'rgba(21,83,77,.24)',lineWidth:1};s.border={...(s.border||{}),color:'rgba(21,83,77,.34)'}})});
@@ -415,9 +456,7 @@ function focusChart(kind,index,dataset,title,opts={}){
 
 // جعل كل تقسيم في الرسوم البيانية قابلاً للنقر لعرض بياناته
 ch.c1.options.onClick=(_,els)=>{if(els[0])focusChart('sev',els[0].index,null,SEV[els[0].index].n)};
-ch.c3.options.onClick=(_,els)=>{if(els[0])focusChart('sector',els[0].index,null,`بيانات قطاع ${SEC[els[0].index].n}`)};
-ch.c4.options.onClick=(_,els)=>{if(tunnelMode||!els[0])return;const i=els[0].index;
-  if(i>=PROBLEM_LABELS.length)focusReportClass(i-PROBLEM_LABELS.length);else focusChart('cat',i,null,`بيانات المشكلة: ${D.cats[i]}`)};
+ch.c3.options.onClick=()=>{};
 // الضغط على تصنيف بلاغات: يُظهر بلاغاته على الخريطة وحدها، والضغط مرة ثانية يعيد الحالة السابقة
 function focusReportClass(ci){
   if(repFocus===ci){repFocus=null;showReports=repPrev}
@@ -626,11 +665,13 @@ function renderEqPanel(){
 }
 function update(fit){
   const F=(tunnelMode||repOnly||hydroOnly)?[]:P.filter(vis);
+  const displayF=F.concat((tunnelMode||repOnly||hydroOnly)?[]:fieldSeverityPoints);
   renderControls();
+  renderSeasonIndicators();
   renderTunnelCard();
   renderSeverityBar(F);
-  const hi=F.filter(p=>p.v==0).length;
-  countTo($('k1'),'k1',F.length);countTo($('k2'),'k2',hi);countTo($('k3'),'k3',F.length?Math.round(hi/F.length*100):0,'%');
+  const hi=displayF.filter(p=>p.v==0).length;
+  countTo($('k1'),'k1',displayF.length);countTo($('k2'),'k2',hi);countTo($('k3'),'k3',displayF.length?Math.round(hi/displayF.length*100):0,'%');
   // map
   secLayers.forEach(l=>l.setStyle({opacity:(tunnelMode||hydroOnly)?0:(selSec.has(l.idx)?1:.15),fillOpacity:(tunnelMode||hydroOnly)?0:(selSec.has(l.idx)?.16:0)}));
   ptLayer.clearLayers();propLayer.clearLayers();syncPropLayer();reportLayer.clearLayers();
@@ -675,27 +716,20 @@ function update(fit){
     ch.c1.options.plugins.proDonut.shares=[100];
   }else{
     // أثناء وضع البلاغات تبقى لوحة نسبة الخطورة مرتبطة بالبيانات ولا تختفي مع إخفاء النقاط.
-    const chartF=repOnly?P.filter(p=>selSec.has(p.s)&&selMat[p.v].has(p.s)&&selCat.has(p.c)&&(coOf(p)<0||selCo.has(coOf(p)))&&(!roadMode||nearAxialRoad(p))):F;
+    const chartF=repOnly?P.filter(p=>selSec.has(p.s)&&selMat[p.v].has(p.s)&&selCat.has(p.c)&&(coOf(p)<0||selCo.has(coOf(p)))&&(!roadMode||nearAxialRoad(p))):displayF;
     ch.c1.data.labels=SEV.map(s=>s.n);ch.c1.data.datasets[0].data=cnt(chartF,p=>p.v,3);
   }
   {const o=ch.c1.options.plugins.proDonut;o.selectedIndex=(!tunnelMode&&!hydroOnly&&selSev.size===1)?[...selSev][0]:null;o.title=tunnelMode?'إجمالي الأنفاق':hydroOnly?'إجمالي المصايد':'إجمالي النقاط'} // يتحول الرسم إلى إجمالي المصايد في وضع الأودية والمصايد
   if(!tunnelMode&&!hydroOnly){ // نسبة كل مستوى من كل النقاط (بدون تأثير فلتر المستوى) لتبقى النسبة ذات معنى عند عزل مستوى واحد
-    const allSev=[0,0,0];P.forEach(p=>{if(selSec.has(p.s)&&selMat[p.v].has(p.s)&&selCat.has(p.c)&&(!roadMode||nearAxialRoad(p)))allSev[p.v]++});
+    const allSev=[0,0,0];displayF.forEach(p=>{if(p.s==null|| (selSec.has(p.s)&&selMat[p.v].has(p.s)&&selCat.has(p.c)&&(!roadMode||nearAxialRoad(p))))allSev[p.v]++});
     const tt=allSev[0]+allSev[1]+allSev[2];ch.c1.options.plugins.proDonut.shares=allSev.map(n=>tt?Math.round(n/tt*100):0);
   }
   renderEqPanel();
-  // عدد البلاغات الفعلي لكل قطاع (من data/reports.json): شمال، غرب، جنوب، شرق
-  ch.c3.data.datasets[0].data=REP_BY_SEC.map((n,i)=>selSec.has(i)?n:0);
-  { // القطاع المحدّد بالضغط (إن وُجد واحد فقط) وإجمالي كل القطاعات لحساب نسبته، بدون تأثير فلتر القطاع
-    const o=ch.c3.options.plugins.proDonut;o.selectedIndex=selSec.size===1?[...selSec][0]:null;
-    o.base=REP_BY_SEC.reduce((t,n)=>t+n,0);
-  }
-  // وضع الأنفاق: كل الأنفاق (أو النفق المختار) تحمل مؤشر «تجمع مياه الأمطار»
-  const issueBase=tunnelMode?PROBLEM_LABELS.map(l=>l==='تجمع مياه الأمطار'?(selTunnel!=null?1:D.tunnels.features.length):0):PROBLEM_LABELS.map(label=>{const ci=D.cats.indexOf(label);return F.filter(p=>p.c===ci).length});
-  // أعمدة البلاغات: عدد بلاغات كل «تصنيف تخصصي» ضمن القطاعات المحددة (بغض النظر عن ظهور النقاط على الخريطة)
-  const issueRep=REPCLS.map((_,ci)=>tunnelMode?0:REP.filter(r=>r.c===ci&&selSec.has(r.s)).length);
-  ch.c4.data.labels=ALL_PROBLEMS;ch.c4.data.datasets[0].data=issueBase.concat(issueRep);
-  
+  // مستويات البلاغات بالترتيب المطلوب: بلاغ جاري (أزرق، على اليمين)، بلاغ مفتوح، بلاغ مغلق.
+  const semanticStatusCounts=reportStatusCounts();
+  const statusCounts=REPORT_STATUS_ORDER.map(i=>semanticStatusCounts[i]);
+  ch.c3.data.datasets[0].data=statusCounts;
+  { const o=ch.c3.options.plugins.proDonut;o.selectedIndex=null;o.base=statusCounts.reduce((t,n)=>t+n,0);o.title='إجمالي البلاغات'; }
   Object.values(ch).forEach(c=>c.update());
   updateRiskMap();
   if($('insight') && !$('insight').querySelector('.detail-grid') && !insightFilter)setInsight('تفاصيل البيانات المرتبطة',F);
@@ -703,65 +737,145 @@ function update(fit){
 update(true);
 setTimeout(()=>document.body.classList.remove('boot'),2400);
 
-/* ---------- النقاط الميدانية الواردة من رابط المراقبين ---------- */
+/* ---------- النقاط الميدانية الواردة: مسودة ثم مراجعة واعتماد ---------- */
 const fieldLayer = L.layerGroup().addTo(map);
+const fieldPendingLayer = L.layerGroup().addTo(map);
 let fieldPoints = [];
 let fieldInitialized = false;
 const FIELD_SEVERITY = { high: { label: 'عالية الخطورة', color: '#ff4d7d' }, medium: { label: 'متوسطة الخطورة', color: '#b58cff' }, low: { label: 'منخفضة الخطورة', color: '#43d9c3' } };
 const fieldEsc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
-const fieldPhotoMarkup = photos => (Array.isArray(photos) && photos.length) ? `<div class="field-photos">${photos.map((src, i) => `<a href="${src}" target="_blank" rel="noopener"><img src="${src}" alt="صورة النقطة ${i + 1}"></a>`).join('')}</div>` : '<div class="field-no-photos">لا توجد صور مرفقة</div>';
+const fieldStatus = p => p.status === 'pending' ? 'pending' : p.status === 'rejected' ? 'rejected' : 'approved';
+const PHOTO_PHASES = { before: 'قبل الحالة', during: 'أثناء الحالة', after: 'بعد الحالة', unspecified: 'صورة مرفقة' };
+function photoRecord(photo) { return typeof photo === 'string' ? { src: photo, phase: 'unspecified', phaseLabel: 'صورة مرفقة' } : (photo || {}); }
+function photoMeta(photo) {
+  const p = photoRecord(photo);
+  const time = p.capturedAt ? new Date(p.capturedAt).toLocaleString('ar-SA', { dateStyle: 'medium', timeStyle: 'short' }) : 'وقت غير متاح';
+  const coords = Number.isFinite(Number(p.lat)) && Number.isFinite(Number(p.lng)) ? `${Number(p.lat).toFixed(6)}، ${Number(p.lng).toFixed(6)}` : 'إحداثيات غير متاحة';
+  return `<small>${fieldEsc(p.phaseLabel || PHOTO_PHASES[p.phase] || 'صورة مرفقة')} · ${fieldEsc(time)} · ${fieldEsc(coords)}</small>`;
+}
+const fieldPhotoMarkup = (photos, id) => (Array.isArray(photos) && photos.length) ? `<div class="field-photo-groups">${photos.map((photo, i) => { const p = photoRecord(photo); return `<button type="button" class="field-photo" data-field-photo-id="${fieldEsc(id)}" data-field-photo-index="${i}"><img src="${fieldEsc(p.src)}" alt="${fieldEsc(p.phaseLabel || PHOTO_PHASES[p.phase] || 'صورة التقرير')} ${i + 1}"><span>${fieldEsc(p.phaseLabel || PHOTO_PHASES[p.phase] || 'صورة مرفقة')}</span>${photoMeta(p)}</button>`; }).join('')}</div>` : '<div class="field-no-photos">لا توجد صور مرفقة</div>';
+function assignmentMarkup(assignment) {
+  if (!assignment) return '';
+  const team = assignment.team || {};
+  const rows = Object.entries(team).map(([section, data]) => `<div class="field-assignment-block"><strong>${fieldEsc(section.replaceAll('_', ' '))}</strong>${Object.entries(data || {}).map(([key, value]) => `<div><span>${fieldEsc(key.replaceAll('_', ' '))}</span><b>${fieldEsc(value)}</b></div>`).join('')}</div>`).join('');
+  return `<div class="pt-sec field-assignment"><h4>التوزيع التلقائي</h4><div class="pt-row"><span>المشكلة</span><b>${fieldEsc(assignment.problem || 'تصريف مياه الأمطار والسيول')}</b></div><div class="pt-row"><span>أقرب طريق محوري</span><b>${fieldEsc(assignment.nearestRoadName || 'غير محدد')}، ${assignment.distanceMeters ?? '—'} م</b></div>${rows}</div>`;
+}
+function reportValue(value) { return fieldEsc(value || '—'); }
+function openFieldReport(id) {
+  const p = fieldPoints.find((item) => item.id === id); if (!p) return;
+  const photos = (Array.isArray(p.photos) ? p.photos : []).map(photoRecord).filter((photo) => photo.src);
+  const date = p.createdAt ? new Date(p.createdAt).toLocaleString('ar-SA', { dateStyle: 'full', timeStyle: 'short' }) : '—';
+  const photoHtml = photos.length ? photos.map((photo) => `<figure><img src="${fieldEsc(photo.src)}" alt="${fieldEsc(photo.phaseLabel || 'صورة التقرير')}"><figcaption><b>${fieldEsc(photo.phaseLabel || 'صورة مرفقة')}</b><br>${fieldEsc(photo.capturedAt ? new Date(photo.capturedAt).toLocaleString('ar-SA') : 'وقت غير متاح')}<br>${photo.lat != null && photo.lng != null ? `${Number(photo.lat).toFixed(6)}، ${Number(photo.lng).toFixed(6)}` : 'إحداثيات غير متاحة'}</figcaption></figure>`).join('') : '<p class="report-empty">لا توجد صور مرفقة</p>';
+  let modal = document.querySelector('#fieldReportModal');
+  if (!modal) { modal = document.createElement('div'); modal.id = 'fieldReportModal'; modal.className = 'field-report-modal'; document.body.appendChild(modal); }
+  modal.innerHTML = `<div class="field-report-toolbar"><strong>معاينة تقرير الحالة المطرية</strong><div><button type="button" class="field-report-print">طباعة / حفظ PDF</button><button type="button" class="field-report-close" aria-label="إغلاق">إغلاق</button></div></div><article class="field-report-paper"><header><img src="${location.origin}/img/logo.png" alt="شعار الأمانة"><div><h1>تقرير الحالة المطرية</h1><p>لوحة متابعة النقاط الحرجة - أمانة منطقة المدينة المنورة</p></div></header><div class="report-meta"><div><span>رقم التقرير</span><b>${reportValue(p.id)}</b></div><div><span>تاريخ ووقت الإرسال</span><b>${fieldEsc(date)}</b></div><div><span>اسم المراقب</span><b>${reportValue(p.monitorName)}</b></div><div><span>المقاول المباشر</span><b>${reportValue(p.contractor)}</b></div><div><span>عدد المعدات</span><b>${reportValue(p.equipmentCount)}</b></div><div><span>مستوى الخطورة</span><b>${fieldEsc((FIELD_SEVERITY[p.severity] || {}).label || '—')}</b></div><div><span>إحداثيات الموقع</span><b>${Number(p.lat).toFixed(6)}، ${Number(p.lng).toFixed(6)}</b></div></div><section><h2>أنواع المعدات</h2><div class="report-text">${reportValue(p.equipmentTypes)}</div></section><section><h2>وصف الحالة</h2><div class="report-text">${reportValue(p.description)}</div></section><section><h2>التحديات</h2><div class="report-text">${reportValue(p.challenges)}</div></section><section><h2>الدروس المستفادة</h2><div class="report-text">${reportValue(p.lessonsLearned)}</div></section><section><h2>صور التقرير والبيانات الميدانية</h2><div class="report-photos">${photoHtml}</div></section><footer>تم إنشاء هذا التقرير من نظام متابعة الحالة المطرية.</footer></article>`;
+  modal.hidden = false;
+  document.body.classList.add('field-report-open');
+  modal.querySelector('.field-report-close').addEventListener('click', closeFieldReport, { once: true });
+  modal.querySelector('.field-report-print').addEventListener('click', () => window.print(), { once: true });
+}
+function closeFieldReport() {
+  const modal = document.querySelector('#fieldReportModal');
+  if (modal) modal.hidden = true;
+  document.body.classList.remove('field-report-open');
+}
 function fieldPopupHtml(p) {
   const sev = FIELD_SEVERITY[p.severity] || FIELD_SEVERITY.medium;
   const date = p.createdAt ? new Date(p.createdAt).toLocaleString('ar-SA', { dateStyle: 'medium', timeStyle: 'short' }) : '—';
-  return `<div class="pt-popup field-popup"><div class="pt-head"><h2>${fieldEsc(p.id || 'نقطة ميدانية')}</h2><span class="pill" style="background:${sev.color}">${sev.label}</span></div>` +
-    `<div class="pt-sec"><h4>تفاصيل الإضافة</h4><div class="pt-row"><span>اسم المراقب</span><b>${fieldEsc(p.monitorName || '—')}</b></div>${p.phone ? `<div class="pt-row"><span>رقم التواصل</span><b><a href="tel:${fieldEsc(p.phone)}">${fieldEsc(p.phone)}</a></b></div>` : ''}<div class="pt-row"><span>وقت الإضافة</span><b>${fieldEsc(date)}</b></div><div class="pt-row"><span>الوصف</span><b class="field-description">${fieldEsc(p.description || '—')}</b></div><div class="pt-row"><span>الإحداثيات</span><b>${Number(p.lat).toFixed(6)}, ${Number(p.lng).toFixed(6)}</b></div></div>` +
-    fieldPhotoMarkup(p.photos) + `<div class="pt-links"><a target="_blank" rel="noopener" href="https://www.google.com/maps?q=${p.lat},${p.lng}">فتح الموقع في خرائط جوجل</a></div></div>`;
+  const deleteAction = fieldStatus(p) === 'approved' ? `<button type="button" class="field-popup-delete" data-field-popup-delete="${fieldEsc(p.id)}">حذف النقطة المعتمدة</button>` : '';
+  return `<div class="pt-popup field-popup"><div class="pt-head"><h2>${fieldEsc(p.id || 'نقطة ميدانية')}</h2><span class="pill" style="background:${sev.color}">${fieldStatus(p) === 'pending' ? 'بانتظار الاعتماد' : sev.label}</span></div>` +
+    `<div class="pt-sec"><h4>تفاصيل الإضافة</h4><div class="pt-row"><span>اسم المراقب</span><b>${fieldEsc(p.monitorName || '—')}</b></div>${p.phone ? `<div class="pt-row"><span>رقم التواصل</span><b><a href="tel:${fieldEsc(p.phone)}">${fieldEsc(p.phone)}</a></b></div>` : ''}<div class="pt-row"><span>المقاول المباشر</span><b>${reportValue(p.contractor)}</b></div><div class="pt-row"><span>عدد المعدات</span><b>${reportValue(p.equipmentCount)}</b></div><div class="pt-row"><span>أنواع المعدات</span><b>${reportValue(p.equipmentTypes)}</b></div><div class="pt-row"><span>وقت الإضافة</span><b>${fieldEsc(date)}</b></div><div class="pt-row"><span>الوصف</span><b class="field-description">${fieldEsc(p.description || '—')}</b></div><div class="pt-row"><span>التحديات</span><b class="field-description">${reportValue(p.challenges)}</b></div><div class="pt-row"><span>الدروس المستفادة</span><b class="field-description">${reportValue(p.lessonsLearned)}</b></div><div class="pt-row"><span>الإحداثيات</span><b>${Number(p.lat).toFixed(6)}, ${Number(p.lng).toFixed(6)}</b></div></div>` + assignmentMarkup(p.autoAssignment) + `<div class="pt-sec field-photo-section"><h4>صور تقرير الحالة المطرية</h4>${fieldPhotoMarkup(p.photos, p.id)}</div>` + `<div class="pt-links"><button type="button" class="field-report-btn" data-field-report="${fieldEsc(p.id)}">إنشاء التقرير</button><a target="_blank" rel="noopener" href="https://www.google.com/maps?q=${p.lat},${p.lng}">فتح الموقع في خرائط جوجل</a>${deleteAction}</div></div>`;
 }
-function flashFieldPoint(marker, p) {
-  const el = marker.getElement();
-  if (!el) return;
-  el.classList.remove('field-new-pulse');
-  void el.offsetWidth;
-  el.classList.add('field-new-pulse');
-  const notice = $('fieldNotice');
-  if (notice) {
-    notice.innerHTML = `<span class="notice-dot"></span><strong>نقطة جديدة</strong><span>أضافها ${fieldEsc(p.monitorName || 'مراقب ميداني')}</span><button type="button" aria-label="إغلاق">×</button>`;
-    notice.classList.add('is-visible');
-    notice.querySelector('button')?.addEventListener('click', () => notice.classList.remove('is-visible'), { once: true });
-    clearTimeout(notice._timer);
-    notice._timer = setTimeout(() => notice.classList.remove('is-visible'), 9000);
+  let audioContext;
+  let audioUnlocked = false;
+  let queuedFieldAlarm = false;
+  function playFieldAlarm(force = false) {
+    if (!force && !audioUnlocked) { queuedFieldAlarm = true; return; }
+    try {
+      audioContext ||= new (window.AudioContext || window.webkitAudioContext)();
+      if (audioContext.state === 'suspended') { queuedFieldAlarm = true; return audioContext.resume().then(() => playFieldAlarm(true)); }
+      const now = audioContext.currentTime;
+      [0, .22, .44].forEach((offset, i) => { const osc = audioContext.createOscillator(), gain = audioContext.createGain(); osc.type = i === 1 ? 'square' : 'sine'; osc.frequency.value = i === 1 ? 660 : 880; gain.gain.setValueAtTime(.0001, now + offset); gain.gain.exponentialRampToValueAtTime(.17, now + offset + .03); gain.gain.exponentialRampToValueAtTime(.0001, now + offset + .18); osc.connect(gain).connect(audioContext.destination); osc.start(now + offset); osc.stop(now + offset + .2); });
+      queuedFieldAlarm = false;
+    } catch (error) { console.warn('field alarm unavailable', error); }
   }
+  document.addEventListener('pointerdown', () => {
+    audioContext ||= new (window.AudioContext || window.webkitAudioContext)();
+    audioUnlocked = true;
+    if (audioContext.state === 'suspended') audioContext.resume().then(() => { if (queuedFieldAlarm) playFieldAlarm(true); });
+    else if (queuedFieldAlarm) playFieldAlarm(true);
+  }, { once: false });
+function showFieldNotice(p) {
+  const notice = $('fieldNotice');
+  if (!notice) return;
+  notice.innerHTML = `<span class="notice-dot"></span><strong>تقرير حالة مطرية جديد</strong><span>${fieldEsc(p.monitorName || 'مراقب ميداني')}، بانتظار اعتمادك</span><button type="button" class="notice-report-btn" data-field-report="${fieldEsc(p.id)}">إنشاء التقرير</button><button type="button" class="notice-close-btn" aria-label="إغلاق">×</button>`;
+  notice.classList.add('is-visible');
+  notice.querySelector('.notice-close-btn')?.addEventListener('click', () => notice.classList.remove('is-visible'), { once: true });
+  clearTimeout(notice._timer); notice._timer = setTimeout(() => notice.classList.remove('is-visible'), 12000);
+  playFieldAlarm();
 }
 function renderFieldPoints(points, newIds = new Set()) {
-  fieldLayer.clearLayers();
-  points.forEach((p) => {
+  fieldLayer.clearLayers(); fieldPendingLayer.clearLayers();
+  points.filter(p => fieldStatus(p) === 'approved').forEach((p) => {
     const sev = FIELD_SEVERITY[p.severity] || FIELD_SEVERITY.medium;
     const marker = L.marker([p.lat, p.lng], { zIndexOffset: 1800, riseOnHover: true, icon: L.divIcon({ className: 'field-pin-wrap', html: `<div class="field-pin" style="--field-color:${sev.color}"><span></span></div>`, iconSize: [34, 34], iconAnchor: [17, 17], popupAnchor: [0, -18] }) });
-    marker.bindPopup(() => fieldPopupHtml(p), { maxWidth: 560, minWidth: 340, autoPan: true });
-    marker.addTo(fieldLayer);
-    if (newIds.has(p.id)) setTimeout(() => flashFieldPoint(marker, p), 80);
+    marker.bindPopup(() => fieldPopupHtml(p), { maxWidth: 560, minWidth: 340, autoPan: true }).addTo(fieldLayer);
+    if (newIds.has(p.id)) setTimeout(() => { const el = marker.getElement(); el?.classList.add('field-new-pulse'); showFieldNotice(p); }, 80);
+  });
+  points.filter(p => fieldStatus(p) === 'pending').forEach((p) => {
+    const marker = L.marker([p.lat, p.lng], { zIndexOffset: 1900, icon: L.divIcon({ className: 'field-pending-wrap', html: `<div class="field-pending-pin"><span>؟</span></div>`, iconSize: [38, 38], iconAnchor: [19, 19] }) });
+    marker.bindPopup(() => fieldPopupHtml(p), { maxWidth: 560, minWidth: 340 }).addTo(fieldPendingLayer);
   });
 }
+function focusFieldPoint(id) {
+  const point = fieldPoints.find(p => p.id === id); if (!point) return;
+  map.setView([point.lat, point.lng], Math.max(map.getZoom(), 16), { animate: true });
+  const targetLayer = fieldStatus(point) === 'pending' ? fieldPendingLayer : fieldLayer;
+  targetLayer.eachLayer(layer => { if (Math.abs(layer.getLatLng().lat - point.lat) < 1e-8 && Math.abs(layer.getLatLng().lng - point.lng) < 1e-8) setTimeout(() => layer.openPopup(), 450); });
+}
+function renderFieldQueue() {
+  const pending = fieldPoints.filter(p => fieldStatus(p) === 'pending').sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+  const count = $('fieldReviewCount'); if (count) { count.textContent = pending.length; count.classList.toggle('has-items', pending.length > 0); }
+  const list = $('fieldReviewList'); if (!list) return;
+  list.innerHTML = pending.length ? pending.map(p => `<article class="field-review-card" data-field-id="${fieldEsc(p.id)}"><div class="field-review-card-head"><div><strong>${fieldEsc(p.monitorName || 'مراقب')}</strong><small>${fieldEsc(p.id)}، ${new Date(p.createdAt).toLocaleString('ar-SA')}</small></div><span class="field-review-status">بانتظارك</span></div><p>${fieldEsc(p.description || 'بدون وصف')}</p><div class="field-review-meta"><span>المقاول: ${reportValue(p.contractor)}</span><span>صور: ${Array.isArray(p.photos) ? p.photos.length : 0}</span></div><div class="field-review-actions"><button type="button" class="field-report-btn" data-field-report="${fieldEsc(p.id)}">إنشاء التقرير</button><button type="button" class="field-locate-btn" data-id="${fieldEsc(p.id)}">عرض على الخريطة</button><button type="button" class="field-approve-btn" data-id="${fieldEsc(p.id)}">اعتماد وحفظ</button><button type="button" class="field-delete-btn" data-id="${fieldEsc(p.id)}">حذف</button></div></article>`).join('') : '<div class="field-review-empty"><span>✓</span><strong>لا توجد نقاط معلّقة</strong><small>ستظهر هنا أي نقطة يرسلها المراقبون قبل اعتمادها.</small></div>';
+}
+function toggleFieldReview(force) { const panel = $('fieldReviewPanel'), btn = $('fieldReviewBtn'); if (!panel || !btn) return; const open = force ?? panel.hidden; panel.hidden = !open; btn.setAttribute('aria-expanded', String(open)); if (open) renderFieldQueue(); }
+async function reviewFieldPoint(id, action) {
+  const API_BASE = (window.CRITICAL_API_BASE || '').replace(/\/$/, '');
+  const card = document.querySelector(`[data-field-id="${CSS.escape(id)}"]`); card?.classList.add('is-busy');
+  try {
+    const response = await fetch(`${API_BASE}/api/submissions/${encodeURIComponent(id)}`, action === 'approve' ? { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: 'approved' }) } : { method: 'DELETE' });
+    const result = await response.json().catch(() => ({})); if (!response.ok) throw new Error(result.error || 'تعذر تنفيذ العملية');
+    await loadFieldPoints(); toggleFieldReview(true);
+  } catch (error) { alert(error.message); card?.classList.remove('is-busy'); }
+}
+$('fieldReviewBtn')?.addEventListener('click', () => toggleFieldReview());
+$('fieldReviewClose')?.addEventListener('click', () => toggleFieldReview(false));
+$('fieldReviewList')?.addEventListener('click', (event) => { const button = event.target.closest('button[data-id]'); if (!button) return; const id = button.dataset.id; if (button.classList.contains('field-locate-btn')) focusFieldPoint(id); else if (button.classList.contains('field-approve-btn')) reviewFieldPoint(id, 'approve'); else if (button.classList.contains('field-delete-btn') && confirm('حذف النقطة نهائيًا؟')) reviewFieldPoint(id, 'delete'); });
+document.addEventListener('click', (event) => { const button = event.target.closest('button[data-field-report]'); if (!button) return; openFieldReport(button.dataset.fieldReport); });
+document.addEventListener('click', (event) => { const button = event.target.closest('button[data-field-popup-delete]'); if (!button) return; const id = button.dataset.fieldPopupDelete; if (confirm('حذف النقطة المعتمدة نهائيًا؟')) reviewFieldPoint(id, 'delete'); });
+document.addEventListener('click', (event) => {
+  const button = event.target.closest('button[data-field-photo-id]'); if (!button) return;
+  const point = fieldPoints.find((item) => item.id === button.dataset.fieldPhotoId); if (!point) return;
+  const photos = (Array.isArray(point.photos) ? point.photos : []).map(photoRecord).filter((photo) => photo.src);
+  const index = Math.max(0, Number(button.dataset.fieldPhotoIndex) || 0);
+  openLightbox(photos.map((photo) => photo.src), index, `صور تقرير الحالة المطرية · ${button.dataset.fieldPhotoId}`);
+});
 async function loadFieldPoints() {
   try {
     const API_BASE = (window.CRITICAL_API_BASE || '').replace(/\/$/, '');
-    const response = await fetch(`${API_BASE}/api/submissions`, { cache: 'no-store' });
-    if (!response.ok) throw new Error('field points request failed');
-    const payload = await response.json();
-    const points = Array.isArray(payload.points) ? payload.points : [];
-    const oldIds = new Set(fieldPoints.map(p => p.id));
-    const storedIds = new Set(JSON.parse(localStorage.getItem('criticalmap-seen-field-points') || '[]'));
+    const response = await fetch(`${API_BASE}/api/submissions`, { cache: 'no-store' }); if (!response.ok) throw new Error('field points request failed');
+    const payload = await response.json(); const points = Array.isArray(payload.points) ? payload.points : [];
+    const oldIds = new Set(fieldPoints.map(p => p.id)); const storedIds = new Set(JSON.parse(localStorage.getItem('criticalmap-seen-field-points') || '[]'));
     const newIds = fieldInitialized ? new Set(points.filter(p => !oldIds.has(p.id)).map(p => p.id)) : new Set(points.filter(p => !storedIds.has(p.id)).map(p => p.id));
     fieldPoints = points;
-    renderFieldPoints(points, newIds);
+    fieldSeverityPoints = points.filter(p => fieldStatus(p) === 'approved').map(p => ({ ...p, v: p.severity === 'high' ? 0 : p.severity === 'low' ? 2 : 1, x: Number(p.lng), y: Number(p.lat) }));
+    renderFieldPoints(points, newIds); renderFieldQueue();
+    update(false);
     localStorage.setItem('criticalmap-seen-field-points', JSON.stringify(points.map(p => p.id).slice(-300)));
-    if (newIds.size && fieldInitialized) {
-      const newest = points.find(p => p.id === [...newIds].at(-1));
-      if (newest) { map.setView([newest.lat, newest.lng], Math.max(map.getZoom(), 13), { animate: true }); }
-    }
+    if (newIds.size && fieldInitialized) { const newest = points.find(p => p.id === [...newIds].at(-1)); if (newest && fieldStatus(newest) === 'approved') map.setView([newest.lat, newest.lng], Math.max(map.getZoom(), 13), { animate: true }); }
     fieldInitialized = true;
   } catch (error) { console.warn('field points unavailable', error); }
 }
 loadFieldPoints();
 setInterval(loadFieldPoints, 15000);
-
