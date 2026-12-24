@@ -31,6 +31,7 @@ function doPost(e) {
     pointFolder.createFile(`${safeId}.json`, JSON.stringify(metadata, null, 2), MimeType.PLAIN_TEXT);
 
     const photos = Array.isArray(point.photos) ? point.photos : [];
+    const photoUrls = [];
     photos.forEach((photo, index) => {
       const dataUrl = typeof photo === 'string' ? photo : photo && photo.src;
       const match = String(dataUrl).match(/^data:image\/(jpeg|jpg|png|webp);base64,(.+)$/i);
@@ -40,10 +41,11 @@ function doPost(e) {
       const mime = extension === 'jpg' ? MimeType.JPEG : extension === 'png' ? MimeType.PNG : 'image/webp';
       const phase = typeof photo === 'object' && photo ? safeName(photo.phaseLabel || photo.phase || '') : '';
       const suffix = phase ? `-${phase}` : '';
-      pointFolder.createFile(Utilities.newBlob(bytes, mime, `${safeId}-${index + 1}${suffix}.${extension}`));
+      const file = pointFolder.createFile(Utilities.newBlob(bytes, mime, `${safeId}-${index + 1}${suffix}.${extension}`));
+      photoUrls.push({ index: index, url: file.getUrl() });
     });
 
-    return json({ ok: true, folderId: pointFolder.getId(), folderUrl: `https://drive.google.com/drive/folders/${pointFolder.getId()}` });
+    return json({ ok: true, folderId: pointFolder.getId(), folderUrl: `https://drive.google.com/drive/folders/${pointFolder.getId()}`, photoUrls: photoUrls });
   } catch (error) {
     return json({ ok: false, error: String(error && error.message || error) });
   }

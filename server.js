@@ -79,6 +79,7 @@ async function getPool() {
       drive_folder_url TEXT NULL,
       drive_status VARCHAR(20) NULL,
       drive_error TEXT NULL,
+      drive_photo_urls JSON NULL,
       created_at DATETIME(3) NOT NULL
     )`).catch((error) => { schemaPromise = null; throw error; });
   }
@@ -91,6 +92,7 @@ async function getPool() {
     'ALTER TABLE field_submissions ADD COLUMN drive_folder_url TEXT NULL',
     'ALTER TABLE field_submissions ADD COLUMN drive_status VARCHAR(20) NULL',
     'ALTER TABLE field_submissions ADD COLUMN drive_error TEXT NULL',
+    'ALTER TABLE field_submissions ADD COLUMN drive_photo_urls JSON NULL',
     'ALTER TABLE field_submissions ADD COLUMN contractor VARCHAR(120) NOT NULL DEFAULT \'غير محدد\'',
     'ALTER TABLE field_submissions ADD COLUMN equipment_count INT NOT NULL DEFAULT 1',
     'ALTER TABLE field_submissions ADD COLUMN equipment_types TEXT NOT NULL DEFAULT \'غير محدد\'',
@@ -142,14 +144,15 @@ function rowToPoint(row) {
     autoAssignment: typeof row.auto_assignment === 'string' ? JSON.parse(row.auto_assignment || 'null') : (row.auto_assignment || null),
     driveFolderUrl: row.drive_folder_url || '',
     driveStatus: row.drive_status || '',
-    driveError: row.drive_error || ''
+    driveError: row.drive_error || '',
+    drivePhotoUrls: typeof row.drive_photo_urls === 'string' ? JSON.parse(row.drive_photo_urls || '[]') : (row.drive_photo_urls || [])
   };
 }
 
 async function readPoints() {
   const database = await getPool();
   if (!database) return readFilePoints();
-  const [rows] = await database.execute('SELECT id, monitor_name, phone, description, contractor, equipment_count, equipment_types, challenges, lessons_learned, severity, lat, lng, photos, status, review_note, approved_at, auto_assignment, drive_folder_url, drive_status, drive_error, created_at FROM field_submissions WHERE status <> \'rejected\' ORDER BY created_at ASC');
+  const [rows] = await database.execute('SELECT id, monitor_name, phone, description, contractor, equipment_count, equipment_types, challenges, lessons_learned, severity, lat, lng, photos, status, review_note, approved_at, auto_assignment, drive_folder_url, drive_status, drive_error, drive_photo_urls, created_at FROM field_submissions WHERE status <> \'rejected\' ORDER BY created_at ASC');
   return rows.map(rowToPoint);
 }
 
@@ -162,15 +165,16 @@ async function insertPoint(point) {
     return;
   }
   await database.execute(
-    'INSERT INTO field_submissions (id, monitor_name, phone, description, contractor, equipment_count, equipment_types, challenges, lessons_learned, severity, lat, lng, photos, status, review_note, approved_at, auto_assignment, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-    [point.id, point.monitorName, point.phone || null, point.description, point.contractor, point.equipmentCount, point.equipmentTypes, point.challenges || null, point.lessonsLearned || null, point.severity, point.lat, point.lng, JSON.stringify(point.photos), point.status || 'pending', point.reviewNote || null, point.approvedAt ? new Date(point.approvedAt).toISOString().slice(0, 23).replace('T', ' ') : null, JSON.stringify(point.autoAssignment || null), point.driveFolderUrl || null, point.driveStatus || null, point.driveError || null, new Date(point.createdAt).toISOString().slice(0, 23).replace('T', ' ')]
+    'INSERT INTO field_submissions (id, monitor_name, phone, description, contractor, equipment_count, equipment_types, challenges, lessons_learned, severity, lat, lng, photos, status, review_note, approved_at, auto_assignment, drive_folder_url, drive_status, drive_error, drive_photo_urls, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    [point.id, point.monitorName, point.phone || null, point.description, point.contractor, point.equipmentCount, point.equipmentTypes, point.challenges || null, point.lessonsLearned || null, point.severity, point.lat, point.lng, JSON.stringify(point.photos), point.status || 'pending', point.reviewNote || null, point.approvedAt ? new Date(point.approvedAt).toISOString().slice(0, 23).replace('T', ' ') : null, JSON.stringify(point.autoAssignment || null), point.driveFolderUrl || null, point.driveStatus || null, point.driveError || null, JSON.stringify(point.drivePhotoUrls || []), new Date(point.createdAt).toISOString().slice(0, 23).replace('T', ' ')]
   );
 }
 
-async function updatePointDriveInfo(id, drive) {
+async function updatePointDriveInfo(id, drive, photos = null) {
   const driveFolderUrl = drive.folderUrl || null;
   const driveStatus = drive.status || null;
   const driveError = drive.error || null;
+  const drivePhotoUrls = Array.isArray(drive.photoUrls) ? drive.photoUrls : [];
   const database = await getPool();
   if (!database) {
     const points = await readFilePoints();
@@ -179,10 +183,12 @@ async function updatePointDriveInfo(id, drive) {
     point.driveFolderUrl = driveFolderUrl || '';
     point.driveStatus = driveStatus || '';
     point.driveError = driveError || '';
+    point.drivePhotoUrls = drivePhotoUrls;
+    point.photos = (Array.isArray(point.photos) ? point.photos : []).map((photo, index) => ({ ...(typeof photo === 'object' ? photo : { src: photo }), driveUrl: drivePhotoUrls[index]?.url || '' }));
     await saveFilePoints(points);
     return;
   }
-  await database.execute('UPDATE field_submissions SET drive_folder_url = ?, drive_status = ?, drive_error = ? WHERE id = ?', [driveFolderUrl, driveStatus, driveError, id]);
+  await database.execute('UPDATE field_submissions SET drive_folder_url = ?, drive_status = ?, drive_error = ?, drive_photo_urls = ?, photos = ? WHERE id = ?', [driveFolderUrl, driveStatus, driveError, JSON.stringify(drivePhotoUrls), JSON.stringify(photos || []), id]);
 }
 
 async function updatePointStatus(id, status) {
@@ -252,7 +258,7 @@ async function syncPointToDrive(point) {
     if (!response.ok || result.ok !== true) {
       return { status: 'failed', error: result.error || `HTTP ${response.status}` };
     }
-    return { status: 'saved', folderUrl: result.folderUrl || null };
+    return { status: 'saved', folderUrl: result.folderUrl || null, photoUrls: Array.isArray(result.photoUrls) ? result.photoUrls : [] };
   } catch (error) {
     return { status: 'failed', error: error.name === 'AbortError' ? 'انتهت مهلة الاتصال بـ Google Drive' : error.message };
   } finally {
@@ -363,10 +369,12 @@ app.put('/api/submissions/:id', requireFieldAdmin, async (req, res) => {
     const point = await updatePointStatus(id, status);
     if (!point) return res.status(404).json({ error: 'النقطة غير موجودة' });
     const drive = status === 'approved' ? await syncPointToDrive(point) : { status: 'not-sent' };
-    await updatePointDriveInfo(id, drive);
+    await updatePointDriveInfo(id, drive, point.photos);
     point.driveFolderUrl = drive.folderUrl || '';
     point.driveStatus = drive.status || '';
     point.driveError = drive.error || '';
+    point.drivePhotoUrls = drive.photoUrls || [];
+    point.photos = (Array.isArray(point.photos) ? point.photos : []).map((photo, index) => ({ ...(typeof photo === 'object' ? photo : { src: photo }), driveUrl: drive.photoUrls?.[index]?.url || '' }));
     res.json({ point, drive });
   } catch (error) {
     console.error('approve submission failed', error);
