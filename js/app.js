@@ -875,7 +875,10 @@ function fieldPopupHtml(p) {
   function refreshAlarmBtn() {
     if (!alarmBtn) return;
     const granted = ('Notification' in window) && Notification.permission === 'granted';
-    alarmBtn.textContent = (audioUnlocked && granted) ? '🔔 التنبيه مفعّل' : '🔔 تفعيل التنبيه';
+    const active = audioUnlocked && granted;
+    alarmBtn.classList.toggle('is-enabled', active);
+    alarmBtn.setAttribute('aria-pressed', String(active));
+    alarmBtn.setAttribute('aria-label', active ? 'التنبيه الصوتي وإشعارات النظام مفعّلة' : 'تفعيل التنبيه الصوتي وإشعارات النظام');
     alarmBtn.title = (audioUnlocked && granted)
       ? 'التنبيه الصوتي وإشعارات النظام مفعّلة — ستصلك تنبيهات النقاط الجديدة حتى في تاب آخر'
       : 'اضغط لتفعيل التنبيه الصوتي وإشعارات النظام حتى لو كنت في تاب آخر';

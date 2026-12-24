@@ -21,7 +21,7 @@ function build(){
       </div>
       <button type="button" class="ib-close" data-a="close" title="إغلاق (Esc)" aria-label="إغلاق">✕</button>
     </div>
-    <div class="ib-stage">
+    <div class="ib-stage" title="عجلة الماوس للتكبير والتصغير، وبعد التكبير اسحب الصورة أو استخدم Shift مع العجلة لتحريكها">
       <img class="ib-img" alt="صورة البلاغ" draggable="false" referrerpolicy="no-referrer">
       <div class="ib-msg" hidden></div>
       <div class="ib-spin" hidden></div>
@@ -34,8 +34,8 @@ function build(){
       next:root.querySelector('.ib-next'),prev:root.querySelector('.ib-prev')};
   root.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;
     ({in:()=>zoomBy(1.25),out:()=>zoomBy(1/1.25),reset:resetView,close:closeLightbox,next:()=>go(1),prev:()=>go(-1)})[b.dataset.a]()});
-  // عجلة الماوس: تكبير/تصغير حول مؤشر الماوس
-  el.stage.addEventListener('wheel',e=>{e.preventDefault();zoomAt(e.clientX,e.clientY,e.deltaY<0?1.15:1/1.15)},{passive:false});
+  // عجلة الماوس للتكبير حول المؤشر؛ مع Shift تحرّك الصورة رأسيًا/أفقيًا بعد التكبير.
+  el.stage.addEventListener('wheel',e=>{e.preventDefault();if(e.shiftKey&&st.s>1.001){st.y-=e.deltaY;st.x-=e.deltaX;apply();return}zoomAt(e.clientX,e.clientY,e.deltaY<0?1.15:1/1.15)},{passive:false});
   el.img.addEventListener('dblclick',e=>{e.preventDefault();if(st.s>1.05)resetView();else zoomAt(e.clientX,e.clientY,2.5/st.s)});
   // سحب بالماوس/اللمس + قرص بإصبعين
   el.stage.addEventListener('pointerdown',e=>{if(e.button)return;ptr.set(e.pointerId,{x:e.clientX,y:e.clientY});moved=false;downTarget=e.target;
