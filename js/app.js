@@ -1002,9 +1002,7 @@ document.addEventListener('click', (event) => {
   const point = fieldPoints.find((item) => item.id === button.dataset.fieldPhotoId); if (!point) return;
   const photos = (Array.isArray(point.photos) ? point.photos : []).map(photoRecord).filter((photo) => photo.src);
   const index = Math.max(0, Number(button.dataset.fieldPhotoIndex) || 0);
-  const selected = photos[index];
-  if (selected?.driveUrl) window.open(selected.driveUrl, '_blank', 'noopener');
-  else openLightbox(photos.map((photo) => photo.src), index, `صور تقرير الحالة المطرية · ${button.dataset.fieldPhotoId}`);
+  openLightbox(photos.map((photo) => photo.src), index, `صور تقرير الحالة المطرية · ${button.dataset.fieldPhotoId}`);
 });
 async function loadFieldPoints() {
   try {
