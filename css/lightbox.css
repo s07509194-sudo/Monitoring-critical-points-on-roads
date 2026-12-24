@@ -36,3 +36,15 @@
 .ib-next{left:14px}.ib-prev{right:14px}
 .ib-nav:hover{background:rgba(255,255,255,.28)}
 @media (prefers-reduced-motion:reduce){.imgbox,.ib-img{animation:none;transition:none}}
+.ib-viewport{position:relative;flex:1;min-height:0;overflow:hidden}
+.ib-stage{position:absolute;inset:0;overflow:auto;display:block;direction:ltr;touch-action:pan-x pan-y;user-select:none;-webkit-user-select:none;
+  overscroll-behavior:contain;scrollbar-gutter:stable;scrollbar-width:auto;scrollbar-color:rgba(211,194,255,.95) rgba(255,255,255,.13)}
+.ib-stage::-webkit-scrollbar{width:14px;height:14px}
+.ib-stage::-webkit-scrollbar-track{border-radius:999px;background:rgba(255,255,255,.13);box-shadow:inset 0 0 0 1px rgba(255,255,255,.16)}
+.ib-stage::-webkit-scrollbar-thumb{min-width:36px;min-height:36px;border:3px solid transparent;border-radius:999px;background:linear-gradient(180deg,#e0d5ff,#9b7ce0);background-clip:padding-box}
+.ib-stage::-webkit-scrollbar-thumb:hover{background:linear-gradient(180deg,#fff,#bda8ff);background-clip:padding-box}
+.ib-canvas{display:grid;place-items:center;box-sizing:border-box;min-width:100%;min-height:100%}
+.ib-img{display:block;max-width:none;max-height:none;object-fit:fill;transform:none;transition:none;will-change:width,height}
+.ib-stage:focus-visible{outline:3px solid #d9c9ff;outline-offset:2px}
+.ib-nav{z-index:3}
+@media (max-width:620px){.ib-bar{gap:8px;padding:8px 10px}.ib-title{font-size:15px}.ib-tools{gap:5px}.ib-tools button,.ib-close{width:38px;height:38px}.ib-nav{width:40px;height:54px}}
