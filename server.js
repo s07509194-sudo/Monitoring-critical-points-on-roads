@@ -2,6 +2,7 @@ import express from 'express';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { timingSafeEqual } from 'node:crypto';
 import mysql from 'mysql2/promise';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -33,11 +34,11 @@ app.use(express.json({ limit: '48mb' }));
 app.use(express.urlencoded({ extended: true, limit: '24mb' }));
 const allowedOrigin = process.env.FRONTEND_ORIGIN || 'https://s07509194-sudo.github.io';
 app.use((req, res, next) => {
-  const allowedOrigins = new Set([allowedOrigin, 'https://s07509194-sudo.github.io', 'https://criticalmap-aqa5feru.manus.space', 'http://localhost:3000', 'http://127.0.0.1:3000', 'http://localhost:5500', 'http://127.0.0.1:5500']);
+  const allowedOrigins = new Set([allowedOrigin, 'https://s07509194-sudo.github.io', 'https://criticalmap-aqa5feru.manus.space', 'https://criticalmap-vsqqytyk.manus.space', 'http://localhost:3000', 'http://127.0.0.1:3000', 'http://localhost:5500', 'http://127.0.0.1:5500']);
   const requestOrigin = req.headers.origin;
   if (!requestOrigin || allowedOrigins.has(requestOrigin)) res.setHeader('Access-Control-Allow-Origin', requestOrigin || allowedOrigin);
   res.setHeader('Vary', 'Origin');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-Admin-Token');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
   if (req.method === 'OPTIONS') return res.sendStatus(204);
   next();
@@ -315,7 +316,19 @@ app.post('/api/submissions', async (req, res) => {
   }
 });
 
-app.put('/api/submissions/:id', async (req, res) => {
+function requireFieldAdmin(req, res, next) {
+  const expected = String(process.env.FIELD_ADMIN_TOKEN || '').trim();
+  const supplied = String(req.get('X-Admin-Token') || '').trim();
+  if (!expected) return res.status(503).json({ error: 'رمز إدارة النقاط غير مضبوط على الخادم بعد.' });
+  const expectedBuffer = Buffer.from(expected);
+  const suppliedBuffer = Buffer.from(supplied);
+  if (expectedBuffer.length !== suppliedBuffer.length || !timingSafeEqual(expectedBuffer, suppliedBuffer)) {
+    return res.status(401).json({ error: 'رمز إدارة النقاط غير صحيح.' });
+  }
+  next();
+}
+
+app.put('/api/submissions/:id', requireFieldAdmin, async (req, res) => {
   try {
     const id = cleanText(req.params.id, 64);
     const status = req.body?.status === 'approved' ? 'approved' : req.body?.status === 'rejected' ? 'rejected' : null;
@@ -330,7 +343,7 @@ app.put('/api/submissions/:id', async (req, res) => {
   }
 });
 
-app.delete('/api/submissions/:id', async (req, res) => {
+app.delete('/api/submissions/:id', requireFieldAdmin, async (req, res) => {
   try {
     const deleted = await deletePoint(cleanText(req.params.id, 64));
     if (!deleted) return res.status(404).json({ error: 'النقطة غير موجودة' });
@@ -341,7 +354,7 @@ app.delete('/api/submissions/:id', async (req, res) => {
   }
 });
 
-app.post('/api/submissions/:id/delete', async (req, res) => {
+app.post('/api/submissions/:id/delete', requireFieldAdmin, async (req, res) => {
   try {
     const deleted = await deletePoint(cleanText(req.params.id, 64));
     if (!deleted) return res.status(404).json({ error: 'النقطة غير موجودة' });

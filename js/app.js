@@ -933,25 +933,59 @@ function renderFieldQueue() {
   list.innerHTML = pending.length ? pending.map(p => `<article class="field-review-card" data-field-id="${fieldEsc(p.id)}"><div class="field-review-card-head"><div><strong>${fieldEsc(p.monitorName || 'مراقب')}</strong><small>${fieldEsc(p.id)}، ${new Date(p.createdAt).toLocaleString('ar-SA')}</small></div><span class="field-review-status">بانتظارك</span></div><p>${fieldEsc(p.description || 'بدون وصف')}</p><div class="field-review-meta"><span>المقاول: ${reportValue(p.contractor)}</span><span>صور: ${Array.isArray(p.photos) ? p.photos.length : 0}</span></div><div class="field-review-actions"><button type="button" class="field-report-btn" data-field-report="${fieldEsc(p.id)}">إنشاء التقرير</button><button type="button" class="field-locate-btn" data-id="${fieldEsc(p.id)}">عرض على الخريطة</button><button type="button" class="field-approve-btn" data-id="${fieldEsc(p.id)}">اعتماد وحفظ</button><button type="button" class="field-delete-btn" data-id="${fieldEsc(p.id)}">حذف</button></div></article>`).join('') : '<div class="field-review-empty"><span>✓</span><strong>لا توجد نقاط معلّقة</strong><small>ستظهر هنا أي نقطة يرسلها المراقبون قبل اعتمادها.</small></div>';
 }
 function toggleFieldReview(force) { const panel = $('fieldReviewPanel'), btn = $('fieldReviewBtn'); if (!panel || !btn) return; const open = force ?? panel.hidden; panel.hidden = !open; btn.setAttribute('aria-expanded', String(open)); if (open) renderFieldQueue(); }
+let fieldAdminToken = '';
+function getFieldAdminToken() {
+  if (fieldAdminToken) return fieldAdminToken;
+  const entered = window.prompt('أدخل رمز إدارة النقاط الذي أعددته للخادم. لن يُحفظ في المتصفح بعد إغلاق الصفحة.');
+  fieldAdminToken = String(entered || '').trim();
+  return fieldAdminToken;
+}
 async function reviewFieldPoint(id, action) {
   const API_BASE = (window.CRITICAL_API_BASE || '').replace(/\/$/, '');
-  const card = document.querySelector(`[data-field-id="${CSS.escape(id)}"]`); card?.classList.add('is-busy');
+  const token = getFieldAdminToken();
+  const card = document.querySelector(`[data-field-id="${CSS.escape(id)}"]`);
+  if (!token) return;
+  card?.classList.add('is-busy');
+  // جرّب طلبًا واحدًا وارجع بالنتيجة أو null لو الاتصال نفسه وقع (Failed to fetch)
+  async function tryRequest(url, options) {
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 20000);
+      try {
+        const res = await fetch(url, { ...options, signal: controller.signal });
+        const data = await res.json().catch(() => ({}));
+        return { ok: res.ok, status: res.status, data };
+      } finally { clearTimeout(timer); }
+    } catch (error) { return null; }
+  }
+  const friendlyError = 'تعذر الاتصال بالخادم. تأكد أن خادم النقاط (server.js المحدّث) منشور ويعمل، ثم حاول مرة أخرى.';
+  const adminHeaders = { 'X-Admin-Token': token };
   try {
-    let response;
+    let result = null;
     if (action === 'approve') {
-      response = await fetch(`${API_BASE}/api/submissions/${encodeURIComponent(id)}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: 'approved' }) });
+      result = await tryRequest(`${API_BASE}/api/submissions/${encodeURIComponent(id)}`, { method: 'PUT', headers: { 'Content-Type': 'application/json', ...adminHeaders }, body: JSON.stringify({ status: 'approved' }) });
+      if (!result) throw new Error(friendlyError);
+      if (result.status === 401) fieldAdminToken = '';
     } else {
-      response = await fetch(`${API_BASE}/api/submissions/${encodeURIComponent(id)}`, { method: 'DELETE' });
-      if (response.status === 404) {
-        const alt = await fetch(`${API_BASE}/api/submissions/${encodeURIComponent(id)}/delete`, { method: 'POST' });
-        if (alt.ok) response = alt;
-        else {
-          const rejected = await fetch(`${API_BASE}/api/submissions/${encodeURIComponent(id)}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: 'rejected' }) });
-          if (rejected.ok) response = rejected;
-        }
+      // جرّب طرق الحذف بالترتيب، ولو طريقة وقعت في الاتصال كمّل على اللي بعدها:
+      // 1) DELETE  2) POST /delete  3) PUT rejected (رفض = إخفاء نهائي من القائمة)
+      let lastResponse = null;
+      const attempts = [
+        () => tryRequest(`${API_BASE}/api/submissions/${encodeURIComponent(id)}`, { method: 'DELETE', headers: adminHeaders }),
+        () => tryRequest(`${API_BASE}/api/submissions/${encodeURIComponent(id)}/delete`, { method: 'POST', headers: adminHeaders }),
+        () => tryRequest(`${API_BASE}/api/submissions/${encodeURIComponent(id)}`, { method: 'PUT', headers: { 'Content-Type': 'application/json', ...adminHeaders }, body: JSON.stringify({ status: 'rejected' }) })
+      ];
+      for (const attempt of attempts) {
+        const attemptResult = await attempt();
+        if (attemptResult?.ok) { result = attemptResult; break; }
+        if (attemptResult) lastResponse = attemptResult;
+        if (attemptResult && ![404, 405, 501].includes(attemptResult.status)) { result = attemptResult; break; }
       }
+      if (!result) result = lastResponse;
+      if (!result) throw new Error(friendlyError);
+      if (result.status === 401) fieldAdminToken = '';
     }
-    const result = await response.json().catch(() => ({})); if (!response.ok) throw new Error(result.error || 'تعذر تنفيذ العملية');
+    if (!result.ok) throw new Error(result.data?.error || 'تعذر تنفيذ العملية');
     await loadFieldPoints(); toggleFieldReview(true);
   } catch (error) { alert(error.message); card?.classList.remove('is-busy'); }
 }
