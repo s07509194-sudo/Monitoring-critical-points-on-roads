@@ -174,6 +174,21 @@ async function updatePointStatus(id, status) {
   return result.affectedRows ? (await readPoints()).find((item) => item.id === id) || { id, status } : null;
 }
 
+async function updatePointPhotos(id, photos) {
+  const database = await getPool();
+  if (!database) {
+    const points = await readFilePoints();
+    const point = points.find((item) => item.id === id);
+    if (!point) return false;
+    point.photos = photos;
+    await saveFilePoints(points);
+    return true;
+  }
+  await database.execute('UPDATE field_submissions SET photos = ? WHERE id = ?', [JSON.stringify(photos), id]);
+  const [rows] = await database.execute('SELECT id FROM field_submissions WHERE id = ? LIMIT 1', [id]);
+  return rows.length > 0;
+}
+
 async function deletePoint(id) {
   const database = await getPool();
   if (!database) { const points = await readFilePoints(); await saveFilePoints(points.filter((item) => item.id !== id)); return points.some((item) => item.id === id); }
@@ -208,29 +223,117 @@ async function buildAutoAssignment(lat, lng) {
   return { nearAxialRoad, distanceMeters: nearest ? Number(nearest.distance.toFixed(1)) : null, nearestRoadName: nearest?.name || null, problem: 'تصريف مياه الأمطار والسيول', team: nearAxialRoad ? ROAD_ASSIGNMENT_NEAR.first : ROAD_ASSIGNMENT_NEAR.other };
 }
 
-async function syncPointToDrive(point) {
-  const webhookUrl = String(process.env.GOOGLE_DRIVE_WEBHOOK_URL || '').trim();
-  const webhookToken = String(process.env.GOOGLE_DRIVE_WEBHOOK_TOKEN || '').trim();
-  if (!webhookUrl || !webhookToken) return { status: 'not-configured' };
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 20000);
+const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
+const MAX_PHOTO_DATA_URL_LENGTH = 7000000;
+const IMGBB_SYNC_BATCH_SIZE = 3;
+const IMGBB_SYNC_TIMEOUT_MS = 20000;
+const IMGBB_UPLOAD_URL = 'https://api.imgbb.com/1/upload';
+
+function isOversizedPhotoSource(src) {
+  const match = /^data:image\/(jpeg|jpg|png|webp);base64,([A-Za-z0-9+/]+={0,2})$/i.exec(src);
+  return Boolean(match && (src.length > MAX_PHOTO_DATA_URL_LENGTH || Buffer.byteLength(match[2], 'base64') > MAX_PHOTO_BYTES));
+}
+
+function hasOversizedPhoto(value) {
+  return Array.isArray(value) && value.some((item) => {
+    const src = typeof item === 'string' ? item : item && typeof item === 'object' ? String(item.src || '') : '';
+    return isOversizedPhotoSource(src);
+  });
+}
+
+function isImgBBUrl(value) {
+  if (typeof value !== 'string') return false;
   try {
-    const response = await fetch(webhookUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ token: webhookToken, point }),
-      signal: controller.signal
-    });
-    const result = await response.json().catch(() => ({}));
-    if (!response.ok || result.ok !== true) {
-      return { status: 'failed', error: result.error || `HTTP ${response.status}` };
+    const url = new URL(value);
+    return url.protocol === 'https:' && (url.hostname === 'ibb.co' || url.hostname.endsWith('.ibb.co'));
+  } catch { return false; }
+}
+
+async function syncPointToImgBB(point) {
+  const apiKey = String(process.env.IMGBB_API_KEY || '').trim();
+  const photos = Array.isArray(point.photos) ? point.photos : [];
+  if (!photos.length) return { status: 'no-photos', total: 0, saved: 0, failed: 0, uploaded: 0, alreadySaved: 0 };
+
+  const results = [];
+  const uploads = [];
+  const safePointId = String(point.id || '').replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 64);
+  photos.forEach((rawPhoto, index) => {
+    const photo = typeof rawPhoto === 'string' ? { src: rawPhoto } : rawPhoto;
+    if (isImgBBUrl(photo?.imgbbUrl)) {
+      results.push({ index: index + 1, ok: true });
+      return;
     }
-    return { status: 'saved', folderUrl: result.folderUrl || null };
-  } catch (error) {
-    return { status: 'failed', error: error.name === 'AbortError' ? 'انتهت مهلة الاتصال بـ Google Drive' : error.message };
-  } finally {
-    clearTimeout(timer);
+    const src = photo && typeof photo.src === 'string' ? photo.src : '';
+    const match = /^data:image\/(jpeg|jpg|png|webp);base64,([A-Za-z0-9+/]+={0,2})$/i.exec(src);
+    const oversized = Boolean(match && (src.length > MAX_PHOTO_DATA_URL_LENGTH || Buffer.byteLength(match[2], 'base64') > MAX_PHOTO_BYTES));
+    if (!match || oversized) {
+      results.push({ index: index + 1, ok: false, error: oversized ? 'حجم الصورة يتجاوز الحد الأقصى 5 MiB' : 'صيغة الصورة غير صالحة' });
+      return;
+    }
+    const type = match[1].toLowerCase();
+    const extension = type === 'png' ? 'png' : type === 'webp' ? 'webp' : 'jpg';
+    uploads.push({ index: index + 1, base64: match[2], name: `CriticalMap_${safePointId}_${index + 1}.${extension}` });
+  });
+
+  const alreadySaved = results.filter((result) => result.ok).length;
+  if (uploads.length && !apiKey) {
+    const failed = photos.length - alreadySaved;
+    const errors = results.filter((result) => !result.ok).slice(0, 12).map(({ index, error }) => ({ index, error }));
+    return { status: 'not-configured', total: photos.length, saved: alreadySaved, failed, uploaded: 0, alreadySaved, ...(errors.length ? { errors } : {}) };
   }
+
+  let uploaded = 0;
+  let stoppedAfterPersistFailure = false;
+  for (let offset = 0; offset < uploads.length; offset += IMGBB_SYNC_BATCH_SIZE) {
+    const batch = uploads.slice(offset, offset + IMGBB_SYNC_BATCH_SIZE);
+    const batchResults = await Promise.all(batch.map(async (photo) => {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), IMGBB_SYNC_TIMEOUT_MS);
+      try {
+        const endpoint = new URL(IMGBB_UPLOAD_URL);
+        endpoint.searchParams.set('key', apiKey);
+        const body = new FormData();
+        body.set('image', photo.base64);
+        body.set('name', photo.name);
+        const response = await fetch(endpoint.toString(), {
+          method: 'POST',
+          body,
+          signal: controller.signal
+        });
+        const result = await response.json().catch(() => ({}));
+        const imageUrl = result?.data?.url || result?.data?.display_url || '';
+        if (!response.ok || result?.success !== true || !isImgBBUrl(imageUrl)) return { index: photo.index, ok: false, error: `تعذر رفع الصورة إلى ImgBB (HTTP ${response.status})` };
+        return { index: photo.index, ok: true, imageUrl };
+      } catch (error) {
+        return { index: photo.index, ok: false, error: error.name === 'AbortError' ? 'انتهت مهلة الاتصال بـ ImgBB' : 'تعذر الاتصال بـ ImgBB' };
+      } finally { clearTimeout(timer); }
+    }));
+
+    const newlyUploaded = batchResults.filter((result) => result.ok && result.imageUrl);
+    if (newlyUploaded.length) {
+      const updatedPhotos = photos.map((rawPhoto) => typeof rawPhoto === 'string' ? { src: rawPhoto } : rawPhoto && typeof rawPhoto === 'object' ? { ...rawPhoto } : {});
+      newlyUploaded.forEach((result) => { updatedPhotos[result.index - 1] = { ...updatedPhotos[result.index - 1], imgbbUrl: result.imageUrl }; });
+      try {
+        const persisted = await updatePointPhotos(point.id, updatedPhotos);
+        if (!persisted) throw new Error('submission missing');
+        uploaded += newlyUploaded.length;
+        results.push(...batchResults.map(({ index, ok, error }) => ({ index, ok, ...(error ? { error } : {}) })));
+      } catch {
+        stoppedAfterPersistFailure = true;
+        results.push(...batchResults.map((result) => result.ok
+          ? { index: result.index, ok: false, error: 'وصلت الصورة إلى ImgBB لكن تعذر حفظ رابطها مع البلاغ؛ أعد التحقق قبل إعادة المحاولة' }
+          : { index: result.index, ok: false, error: result.error }));
+        break;
+      }
+    } else {
+      results.push(...batchResults.map(({ index, ok, error }) => ({ index, ok, ...(error ? { error } : {}) })));
+    }
+  }
+
+  const saved = results.filter((result) => result.ok).length;
+  const failed = photos.length - saved;
+  const errors = results.filter((result) => !result.ok).slice(0, 12).map(({ index, error }) => ({ index, error }));
+  return { status: failed === 0 ? 'saved' : saved > 0 ? 'partial' : 'failed', total: photos.length, saved, failed, uploaded, alreadySaved: Math.max(0, saved - uploaded), ...(stoppedAfterPersistFailure ? { persistenceWarning: true } : {}), ...(errors.length ? { errors } : {}) };
 }
 
 function cleanText(value, max = 1000) {
@@ -288,6 +391,7 @@ app.post('/api/submissions', async (req, res) => {
     if (!name || !description || !contractor || !Number.isInteger(equipmentCount) || equipmentCount < 1 || equipmentCount > 9 || !equipmentTypes || !Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
       return res.status(400).json({ error: 'أكمل اسم المراقب والمقاول والمعدات والوصف والإحداثيات بشكل صحيح' });
     }
+    if (hasOversizedPhoto(body.photos)) return res.status(413).json({ error: 'حجم الصورة الواحدة يجب ألا يتجاوز 5 MiB (5,242,880 بايت)' });
     const point = {
       id: `FIELD-${Date.now().toString(36).toUpperCase()}`,
       monitorName: name,
@@ -309,7 +413,7 @@ app.post('/api/submissions', async (req, res) => {
       autoAssignment: await buildAutoAssignment(Number(lat.toFixed(6)), Number(lng.toFixed(6)))
     };
     await insertPoint(point);
-    res.status(201).json({ point, drive: { status: 'waiting-for-approval' } });
+    res.status(201).json({ point, imgbb: { status: 'waiting-for-approval' } });
   } catch (error) {
     console.error('create submission failed', error);
     res.status(500).json({ error: 'تعذر حفظ النقطة، حاول مرة أخرى' });
@@ -335,11 +439,24 @@ app.put('/api/submissions/:id', requireFieldAdmin, async (req, res) => {
     if (!status) return res.status(400).json({ error: 'حالة الاعتماد غير صحيحة' });
     const point = await updatePointStatus(id, status);
     if (!point) return res.status(404).json({ error: 'النقطة غير موجودة' });
-    const drive = await syncPointToDrive(point);
-    res.json({ point, drive });
+    const imgbb = status === 'approved' ? await syncPointToImgBB(point) : { status: 'not-applicable' };
+    res.json({ point, imgbb });
   } catch (error) {
     console.error('approve submission failed', error);
     res.status(500).json({ error: 'تعذر اعتماد النقطة' });
+  }
+});
+
+app.post('/api/submissions/:id/imgbb-sync', requireFieldAdmin, async (req, res) => {
+  try {
+    const id = cleanText(req.params.id, 64);
+    const point = (await readPoints()).find((item) => item.id === id);
+    if (!point) return res.status(404).json({ error: 'النقطة غير موجودة' });
+    if (point.status !== 'approved') return res.status(409).json({ error: 'لا يمكن حفظ الصور على ImgBB قبل اعتماد النقطة' });
+    res.json({ imgbb: await syncPointToImgBB(point) });
+  } catch (error) {
+    console.error('retry ImgBB photo sync failed', error);
+    res.status(500).json({ error: 'تعذرت إعادة محاولة حفظ صور النقطة' });
   }
 });
 

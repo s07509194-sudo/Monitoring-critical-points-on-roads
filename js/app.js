@@ -747,6 +747,12 @@ const fieldEsc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '
 const fieldStatus = p => p.status === 'approved' ? 'approved' : p.status === 'rejected' ? 'rejected' : 'pending'; // أي حالة أخرى (مثل new القديمة) تُعامل كمعلّقة بانتظار الاعتماد، ولا تظهر على الخريطة ولا تدخل في عدّاد النقاط الحرجة
 const PHOTO_PHASES = { before: 'قبل الحالة', during: 'أثناء الحالة', after: 'بعد الحالة', unspecified: 'صورة مرفقة' };
 function photoRecord(photo) { return typeof photo === 'string' ? { src: photo, phase: 'unspecified', phaseLabel: 'صورة مرفقة' } : (photo || {}); }
+function photoHostedUrl(photo) {
+  try {
+    const url = new URL(String(photo?.imgbbUrl || ''));
+    return url.protocol === 'https:' && (url.hostname === 'ibb.co' || url.hostname.endsWith('.ibb.co')) ? url.href : '';
+  } catch { return ''; }
+}
 function photoMeta(photo) {
   const p = photoRecord(photo);
   const time = p.capturedAt ? new Date(p.capturedAt).toLocaleString('ar-SA', { dateStyle: 'medium', timeStyle: 'short' }) : 'وقت غير متاح';
@@ -765,7 +771,7 @@ function openFieldReport(id) {
   const p = fieldPoints.find((item) => item.id === id); if (!p) return;
   const photos = (Array.isArray(p.photos) ? p.photos : []).map(photoRecord).filter((photo) => photo.src);
   const date = p.createdAt ? new Date(p.createdAt).toLocaleString('ar-SA', { dateStyle: 'full', timeStyle: 'short' }) : '—';
-  const photoHtml = photos.length ? photos.map((photo) => `<figure><img src="${fieldEsc(photo.src)}" alt="${fieldEsc(photo.phaseLabel || 'صورة التقرير')}"><figcaption><b>${fieldEsc(photo.phaseLabel || 'صورة مرفقة')}</b><br>${fieldEsc(photo.capturedAt ? new Date(photo.capturedAt).toLocaleString('ar-SA') : 'وقت غير متاح')}<br>${photo.lat != null && photo.lng != null ? `${Number(photo.lat).toFixed(6)}، ${Number(photo.lng).toFixed(6)}` : 'إحداثيات غير متاحة'}</figcaption></figure>`).join('') : '<p class="report-empty">لا توجد صور مرفقة</p>';
+  const photoHtml = photos.length ? photos.map((photo) => { const hosted = photoHostedUrl(photo); return `<figure><img src="${fieldEsc(photo.src)}" alt="${fieldEsc(photo.phaseLabel || 'صورة التقرير')}"><figcaption><b>${fieldEsc(photo.phaseLabel || 'صورة مرفقة')}</b><br>${fieldEsc(photo.capturedAt ? new Date(photo.capturedAt).toLocaleString('ar-SA') : 'وقت غير متاح')}<br>${photo.lat != null && photo.lng != null ? `${Number(photo.lat).toFixed(6)}، ${Number(photo.lng).toFixed(6)}` : 'إحداثيات غير متاحة'}${hosted ? `<br><a target="_blank" rel="noopener noreferrer" href="${fieldEsc(hosted)}">فتح نسخة ImgBB</a>` : ''}</figcaption></figure>`; }).join('') : '<p class="report-empty">لا توجد صور مرفقة</p>';
   let modal = document.querySelector('#fieldReportModal');
   if (!modal) { modal = document.createElement('div'); modal.id = 'fieldReportModal'; modal.className = 'field-report-modal'; document.body.appendChild(modal); }
   modal.innerHTML = `<div class="field-report-toolbar"><strong>معاينة تقرير الحالة المطرية</strong><div><button type="button" class="field-report-print">طباعة / حفظ PDF</button><button type="button" class="field-report-close" aria-label="إغلاق">إغلاق</button></div></div><article class="field-report-paper"><header><img src="${location.origin}/img/logo.png" alt="شعار الأمانة"><div><h1>تقرير الحالة المطرية</h1><p>لوحة متابعة النقاط الحرجة - أمانة منطقة المدينة المنورة</p></div></header><div class="report-meta"><div><span>رقم التقرير</span><b>${reportValue(p.id)}</b></div><div><span>تاريخ ووقت الإرسال</span><b>${fieldEsc(date)}</b></div><div><span>اسم المراقب</span><b>${reportValue(p.monitorName)}</b></div><div><span>المقاول المباشر</span><b>${reportValue(p.contractor)}</b></div><div><span>عدد المعدات</span><b>${reportValue(p.equipmentCount)}</b></div><div><span>مستوى الخطورة</span><b>${fieldEsc((FIELD_SEVERITY[p.severity] || {}).label || '—')}</b></div><div><span>إحداثيات الموقع</span><b>${Number(p.lat).toFixed(6)}، ${Number(p.lng).toFixed(6)}</b></div></div><section><h2>أنواع المعدات</h2><div class="report-text">${reportValue(p.equipmentTypes)}</div></section><section><h2>وصف الحالة</h2><div class="report-text">${reportValue(p.description)}</div></section><section><h2>التحديات</h2><div class="report-text">${reportValue(p.challenges)}</div></section><section><h2>الدروس المستفادة</h2><div class="report-text">${reportValue(p.lessonsLearned)}</div></section><section><h2>صور التقرير والبيانات الميدانية</h2><div class="report-photos">${photoHtml}</div></section><footer>تم إنشاء هذا التقرير من نظام متابعة الحالة المطرية.</footer></article>`;
@@ -782,9 +788,11 @@ function closeFieldReport() {
 function fieldPopupHtml(p) {
   const sev = FIELD_SEVERITY[p.severity] || FIELD_SEVERITY.medium;
   const date = p.createdAt ? new Date(p.createdAt).toLocaleString('ar-SA', { dateStyle: 'medium', timeStyle: 'short' }) : '—';
+  const hasPhotos = Array.isArray(p.photos) && p.photos.length > 0;
+  const imgbbAction = fieldStatus(p) === 'approved' && hasPhotos ? `<button type="button" class="field-report-btn" data-field-imgbb-sync="${fieldEsc(p.id)}">إعادة محاولة حفظ الصور على ImgBB</button>` : '';
   const deleteAction = fieldStatus(p) === 'approved' ? `<button type="button" class="field-popup-delete" data-field-popup-delete="${fieldEsc(p.id)}">حذف النقطة المعتمدة</button>` : '';
   return `<div class="pt-popup field-popup"><div class="pt-head"><h2>${fieldEsc(p.id || 'نقطة ميدانية')}</h2><span class="pill" style="background:${sev.color}">${fieldStatus(p) === 'pending' ? 'بانتظار الاعتماد' : sev.label}</span></div>` +
-    `<div class="pt-sec"><h4>تفاصيل الإضافة</h4><div class="pt-row"><span>اسم المراقب</span><b>${fieldEsc(p.monitorName || '—')}</b></div>${p.phone ? `<div class="pt-row"><span>رقم التواصل</span><b><a href="tel:${fieldEsc(p.phone)}">${fieldEsc(p.phone)}</a></b></div>` : ''}<div class="pt-row"><span>المقاول المباشر</span><b>${reportValue(p.contractor)}</b></div><div class="pt-row"><span>عدد المعدات</span><b>${reportValue(p.equipmentCount)}</b></div><div class="pt-row"><span>أنواع المعدات</span><b>${reportValue(p.equipmentTypes)}</b></div><div class="pt-row"><span>وقت الإضافة</span><b>${fieldEsc(date)}</b></div><div class="pt-row"><span>الوصف</span><b class="field-description">${fieldEsc(p.description || '—')}</b></div><div class="pt-row"><span>التحديات</span><b class="field-description">${reportValue(p.challenges)}</b></div><div class="pt-row"><span>الدروس المستفادة</span><b class="field-description">${reportValue(p.lessonsLearned)}</b></div><div class="pt-row"><span>الإحداثيات</span><b>${Number(p.lat).toFixed(6)}, ${Number(p.lng).toFixed(6)}</b></div></div>` + assignmentMarkup(p.autoAssignment) + `<div class="pt-sec field-photo-section"><h4>صور تقرير الحالة المطرية</h4>${fieldPhotoMarkup(p.photos, p.id)}</div>` + `<div class="pt-links"><button type="button" class="field-report-btn" data-field-report="${fieldEsc(p.id)}">إنشاء التقرير</button><a target="_blank" rel="noopener" href="https://www.google.com/maps?q=${p.lat},${p.lng}">فتح الموقع في خرائط جوجل</a>${deleteAction}</div></div>`;
+    `<div class="pt-sec"><h4>تفاصيل الإضافة</h4><div class="pt-row"><span>اسم المراقب</span><b>${fieldEsc(p.monitorName || '—')}</b></div>${p.phone ? `<div class="pt-row"><span>رقم التواصل</span><b><a href="tel:${fieldEsc(p.phone)}">${fieldEsc(p.phone)}</a></b></div>` : ''}<div class="pt-row"><span>المقاول المباشر</span><b>${reportValue(p.contractor)}</b></div><div class="pt-row"><span>عدد المعدات</span><b>${reportValue(p.equipmentCount)}</b></div><div class="pt-row"><span>أنواع المعدات</span><b>${reportValue(p.equipmentTypes)}</b></div><div class="pt-row"><span>وقت الإضافة</span><b>${fieldEsc(date)}</b></div><div class="pt-row"><span>الوصف</span><b class="field-description">${fieldEsc(p.description || '—')}</b></div><div class="pt-row"><span>التحديات</span><b class="field-description">${reportValue(p.challenges)}</b></div><div class="pt-row"><span>الدروس المستفادة</span><b class="field-description">${reportValue(p.lessonsLearned)}</b></div><div class="pt-row"><span>الإحداثيات</span><b>${Number(p.lat).toFixed(6)}, ${Number(p.lng).toFixed(6)}</b></div></div>` + assignmentMarkup(p.autoAssignment) + `<div class="pt-sec field-photo-section"><h4>صور تقرير الحالة المطرية</h4>${fieldPhotoMarkup(p.photos, p.id)}</div>` + `<div class="pt-links"><button type="button" class="field-report-btn" data-field-report="${fieldEsc(p.id)}">إنشاء التقرير</button><a target="_blank" rel="noopener" href="https://www.google.com/maps?q=${p.lat},${p.lng}">فتح الموقع في خرائط جوجل</a>${imgbbAction}${deleteAction}</div></div>`;
 }
   let audioContext;
   let audioUnlocked = false;
@@ -989,6 +997,12 @@ async function reviewFieldPoint(id, action) {
       if (result.status === 401) fieldAdminToken = '';
     }
     if (!result.ok) throw new Error(result.data?.error || 'تعذر تنفيذ العملية');
+    const imgbb = result.data?.imgbb;
+    if (action === 'approve' && imgbb && !['saved', 'no-photos'].includes(imgbb.status)) {
+      const imgbbErrors = Array.isArray(imgbb.errors) ? imgbb.errors.map(({ index, error }) => `الصورة ${index}: ${error}`).join('\n') : '';
+      if (imgbb.status === 'not-configured') alert('تم اعتماد النقطة، لكن إعداد ImgBB غير موجود على الخادم. الصور ما زالت محفوظة في قاعدة البيانات ويمكن حفظها بعد ضبط IMGBB_API_KEY.');
+      else alert(`تم اعتماد النقطة، لكن تعذّر حفظ كل الصور على ImgBB (${imgbb.saved || 0}/${imgbb.total || 0}). استخدم زر إعادة المحاولة بعد التأكد من الاتصال.${imgbbErrors ? `\n${imgbbErrors}` : ''}`);
+    }
     await loadFieldPoints(); toggleFieldReview(true);
   } catch (error) { alert(error.message); card?.classList.remove('is-busy'); }
 }
@@ -996,6 +1010,26 @@ $('fieldReviewBtn')?.addEventListener('click', () => toggleFieldReview());
 $('fieldReviewClose')?.addEventListener('click', () => toggleFieldReview(false));
 $('fieldReviewList')?.addEventListener('click', (event) => { const button = event.target.closest('button[data-id]'); if (!button) return; const id = button.dataset.id; if (button.classList.contains('field-locate-btn')) focusFieldPoint(id); else if (button.classList.contains('field-approve-btn')) reviewFieldPoint(id, 'approve'); else if (button.classList.contains('field-delete-btn') && confirm('حذف النقطة نهائيًا؟')) reviewFieldPoint(id, 'delete'); });
 document.addEventListener('click', (event) => { const button = event.target.closest('button[data-field-report]'); if (!button) return; openFieldReport(button.dataset.fieldReport); });
+document.addEventListener('click', async (event) => {
+  const button = event.target.closest('button[data-field-imgbb-sync]'); if (!button) return;
+  const id = button.dataset.fieldImgbbSync;
+  const token = getFieldAdminToken(); if (!token) return;
+  const API_BASE = (window.CRITICAL_API_BASE || '').replace(/\/$/, '');
+  button.disabled = true; button.textContent = 'جاري حفظ الصور…';
+  try {
+    const response = await fetch(`${API_BASE}/api/submissions/${encodeURIComponent(id)}/imgbb-sync`, { method: 'POST', headers: { 'X-Admin-Token': token } });
+    const payload = await response.json().catch(() => ({}));
+    if (response.status === 401) fieldAdminToken = '';
+    if (!response.ok) throw new Error(payload.error || 'تعذرت إعادة محاولة حفظ الصور');
+    const imgbb = payload.imgbb || {};
+    const imgbbErrors = Array.isArray(imgbb.errors) ? imgbb.errors.map(({ index, error }) => `الصورة ${index}: ${error}`).join('\n') : '';
+    if (imgbb.status === 'saved') alert(`تم حفظ الصور على ImgBB (${imgbb.saved}/${imgbb.total}). وتظل نسخة قاعدة البيانات مستخدمة لعرض الصور في الداشبورد.`);
+    else if (imgbb.status === 'partial') alert(`تم حفظ ${imgbb.saved} من ${imgbb.total} صورة على ImgBB. أعد المحاولة لإكمال الصور المتبقية.${imgbbErrors ? `\n${imgbbErrors}` : ''}`);
+    else if (imgbb.status === 'not-configured') alert('إعداد ImgBB غير موجود على الخادم؛ الصور ما زالت محفوظة في قاعدة البيانات.');
+    else alert(`تعذر حفظ الصور على ImgBB. راجع إعداد المفتاح والاتصال ثم أعد المحاولة.${imgbbErrors ? `\n${imgbbErrors}` : ''}`);
+  } catch (error) { alert(error.message || 'تعذرت إعادة مزامنة الصور'); }
+  finally { button.disabled = false; button.textContent = 'إعادة محاولة حفظ الصور على ImgBB'; }
+});
 document.addEventListener('click', (event) => { const button = event.target.closest('button[data-field-popup-delete]'); if (!button) return; const id = button.dataset.fieldPopupDelete; if (confirm('حذف النقطة المعتمدة نهائيًا؟')) reviewFieldPoint(id, 'delete'); });
 document.addEventListener('click', (event) => {
   const button = event.target.closest('button[data-field-photo-id]'); if (!button) return;
