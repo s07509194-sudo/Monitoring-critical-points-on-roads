@@ -789,7 +789,7 @@ function fieldPopupHtml(p) {
   const sev = FIELD_SEVERITY[p.severity] || FIELD_SEVERITY.medium;
   const date = p.createdAt ? new Date(p.createdAt).toLocaleString('ar-SA', { dateStyle: 'medium', timeStyle: 'short' }) : '—';
   const hasPhotos = Array.isArray(p.photos) && p.photos.length > 0;
-  const imgbbAction = fieldStatus(p) === 'approved' && hasPhotos ? `<button type="button" class="field-report-btn" data-field-imgbb-sync="${fieldEsc(p.id)}">إعادة محاولة حفظ الصور على ImgBB</button>` : '';
+  const imgbbAction = '';
   const deleteAction = fieldStatus(p) === 'approved' ? `<button type="button" class="field-popup-delete" data-field-popup-delete="${fieldEsc(p.id)}">حذف النقطة المعتمدة</button>` : '';
   return `<div class="pt-popup field-popup"><div class="pt-head"><h2>${fieldEsc(p.id || 'نقطة ميدانية')}</h2><span class="pill" style="background:${sev.color}">${fieldStatus(p) === 'pending' ? 'بانتظار الاعتماد' : sev.label}</span></div>` +
     `<div class="pt-sec"><h4>تفاصيل الإضافة</h4><div class="pt-row"><span>اسم المراقب</span><b>${fieldEsc(p.monitorName || '—')}</b></div>${p.phone ? `<div class="pt-row"><span>رقم التواصل</span><b><a href="tel:${fieldEsc(p.phone)}">${fieldEsc(p.phone)}</a></b></div>` : ''}<div class="pt-row"><span>المقاول المباشر</span><b>${reportValue(p.contractor)}</b></div><div class="pt-row"><span>عدد المعدات</span><b>${reportValue(p.equipmentCount)}</b></div><div class="pt-row"><span>أنواع المعدات</span><b>${reportValue(p.equipmentTypes)}</b></div><div class="pt-row"><span>وقت الإضافة</span><b>${fieldEsc(date)}</b></div><div class="pt-row"><span>الوصف</span><b class="field-description">${fieldEsc(p.description || '—')}</b></div><div class="pt-row"><span>التحديات</span><b class="field-description">${reportValue(p.challenges)}</b></div><div class="pt-row"><span>الدروس المستفادة</span><b class="field-description">${reportValue(p.lessonsLearned)}</b></div><div class="pt-row"><span>الإحداثيات</span><b>${Number(p.lat).toFixed(6)}, ${Number(p.lng).toFixed(6)}</b></div></div>` + assignmentMarkup(p.autoAssignment) + `<div class="pt-sec field-photo-section"><h4>صور تقرير الحالة المطرية</h4>${fieldPhotoMarkup(p.photos, p.id)}</div>` + `<div class="pt-links"><button type="button" class="field-report-btn" data-field-report="${fieldEsc(p.id)}">إنشاء التقرير</button><a target="_blank" rel="noopener" href="https://www.google.com/maps?q=${p.lat},${p.lng}">فتح الموقع في خرائط جوجل</a>${imgbbAction}${deleteAction}</div></div>`;
@@ -998,6 +998,8 @@ async function reviewFieldPoint(id, action) {
     }
     if (!result.ok) throw new Error(result.data?.error || 'تعذر تنفيذ العملية');
     const imgbb = result.data?.imgbb;
+    const drive = result.data?.drive;
+    if (action === 'approve' && drive && drive.status !== 'saved') alert(`لم يكتمل الحفظ على Google Drive (${drive.saved || 0} من ${drive.total || 0} صورة). استخدم زر إعادة المحاولة.`);
     if (action === 'approve' && imgbb && !['saved', 'no-photos'].includes(imgbb.status)) {
       const imgbbErrors = Array.isArray(imgbb.errors) ? imgbb.errors.map(({ index, error }) => `الصورة ${index}: ${error}`).join('\n') : '';
       if (imgbb.status === 'not-configured') alert('تم اعتماد النقطة، لكن إعداد ImgBB غير موجود على الخادم. الصور ما زالت محفوظة في قاعدة البيانات ويمكن حفظها بعد ضبط IMGBB_API_KEY.');
@@ -1022,6 +1024,7 @@ document.addEventListener('click', async (event) => {
     if (response.status === 401) fieldAdminToken = '';
     if (!response.ok) throw new Error(payload.error || 'تعذرت إعادة محاولة حفظ الصور');
     const imgbb = payload.imgbb || {};
+    if (payload.drive && payload.drive.status !== 'saved') alert(`لم يكتمل الحفظ على Google Drive (${payload.drive.saved || 0} من ${payload.drive.total || 0} صورة). استخدم زر إعادة المحاولة.`);
     const imgbbErrors = Array.isArray(imgbb.errors) ? imgbb.errors.map(({ index, error }) => `الصورة ${index}: ${error}`).join('\n') : '';
     if (imgbb.status === 'saved') alert(`تم حفظ الصور على ImgBB (${imgbb.saved}/${imgbb.total}). وتظل نسخة قاعدة البيانات مستخدمة لعرض الصور في الداشبورد.`);
     else if (imgbb.status === 'partial') alert(`تم حفظ ${imgbb.saved} من ${imgbb.total} صورة على ImgBB. أعد المحاولة لإكمال الصور المتبقية.${imgbbErrors ? `\n${imgbbErrors}` : ''}`);

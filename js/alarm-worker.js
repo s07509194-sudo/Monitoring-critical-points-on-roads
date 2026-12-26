@@ -1,3 +1,4 @@
+importScripts('config.js');
 // Background poller: runs even when the dashboard tab is not the active tab,
 // so a new field point is detected (and the page notified) while the user
 // works in another Chrome tab. The page then plays the alarm sound + shows
@@ -34,7 +35,7 @@ onmessage = (e) => {
     if (timer) clearInterval(timer);
     primed = false;
     poll(msg.base || '');
-    timer = setInterval(() => poll(msg.base || ''), msg.intervalMs || 10000);
+    timer = setInterval(() => poll(msg.base || ''), 30000);
   } else if (msg.type === 'seed') {
     knownIds = new Set(Array.isArray(msg.ids) ? msg.ids : []);
     primed = true;
