@@ -51,6 +51,56 @@ const rows=()=>{
   return [...all.filter(r=>r[0]!==MEN),...all.filter(r=>r[0]===MEN)];
 };
 export function zoneTotals(z){const r=rows();return {eq:sum(r.filter(x=>x[0]!==MEN).map(x=>x[1][z])),men:sum(r.filter(x=>x[0]===MEN).map(x=>x[1][z]))}}
+// ---------- توزيع معدات كل نطاق على مواقع التمركز حسب المعايير ----------
+let SITES=[];
+const ROAD_NEAR=200; // متر: النقطة تعتبر مرتبطة بالطريق
+function roadDist(p,geo){
+  const kx=111320*Math.cos(p.y*Math.PI/180),ky=110540;let best=Infinity;
+  geo.features.forEach(f=>{const g=f.geometry;(g.type==='MultiLineString'?g.coordinates:[g.coordinates]).forEach(l=>{for(let i=1;i<l.length;i++){
+    const ax=(l[i-1][0]-p.x)*kx,ay=(l[i-1][1]-p.y)*ky,dx=(l[i][0]-p.x)*kx-ax,dy=(l[i][1]-p.y)*ky-ay;
+    const t=Math.max(0,Math.min(1,-(ax*dx+ay*dy)/(dx*dx+dy*dy||1)));best=Math.min(best,Math.hypot(ax+t*dx,ay+t*dy));}})});
+  return best;
+}
+export function distribute(sites,points,roads){
+  SITES=sites.map(p=>({id:p.id,s:p.s,x:p.x,y:p.y,all:0,road:0,far:0,eq:{}}));
+  points.forEach(pt=>{
+    const near=SITES.filter(q=>q.s==pt.s).sort((a,b)=>Math.hypot(a.x-pt.x,a.y-pt.y)-Math.hypot(b.x-pt.x,b.y-pt.y))[0];
+    if(!near)return;near.all++;roadDist(pt,roads)<=ROAD_NEAR?near.road++:near.far++;
+  });
+  ZONES.forEach((_,z)=>{
+    const g=SITES.filter(q=>q.s==z);if(!g.length)return;
+    const share=k=>{const t=sum(g.map(q=>q[k]+1));return g.map(q=>(q[k]+1)/t)};
+    const all=share('all'),road=share('road'),far=share('far');
+    const W={'الأمانة':g.map((_,j)=>(all[j]+road[j])/2),'شركة النعيم':far,'شركة شبه الجزيرة':all};
+    Object.entries(BY_CO).forEach(([c,list])=>{
+      const eqCarry=g.map(()=>0),menCarry=g.map(()=>0);
+      list.forEach(([name,v])=>{
+        const carry=name===MEN?menCarry:eqCarry;
+        g.forEach(q=>(q.eq[c]=q.eq[c]||{})[name]=0);
+        for(let u=0;u<v[z];u++){
+          W[c].forEach((w,j)=>carry[j]+=w);
+          const j=carry.indexOf(Math.max(...carry));carry[j]--;g[j].eq[c][name]++;
+        }
+      });
+    });
+  });
+}
+const count=(q,c,men)=>sum(Object.entries(q.eq[c]||{}).filter(([n])=>(n===MEN)===men).map(e=>e[1]));
+export function siteSummary(id){
+  const q=SITES.find(s=>s.id===id);if(!q)return '';
+  return `<b>${q.id}</b> · نطاق ${ZONES[q.s]}<br>معدات الأمانة: <b>${count(q,'الأمانة',false)}</b><br>معدات المقاولين: <b>${count(q,'شركة النعيم',false)+count(q,'شركة شبه الجزيرة',false)}</b><br>العمال: <b>${sum(Object.keys(BY_CO).map(c=>count(q,c,true)))}</b>`;
+}
+function siteTables(){
+  const cos=Object.keys(BY_CO);
+  return `<h4>توزيع مواقع التمركز (اضغط على الموقع للتفاصيل)</h4>`+SITES.filter(q=>selected.has(q.s)).map(q=>{
+    const names=[...new Set(cos.flatMap(c=>Object.keys(q.eq[c]||{})))].filter(n=>cos.some(c=>q.eq[c]?.[n]));
+    names.sort((a,b)=>(a===MEN)-(b===MEN));
+    return `<details><summary><b>${q.id}</b> · ${ZONES[q.s]} · ${sum(cos.map(c=>count(q,c,false)))} معدة · ${sum(cos.map(c=>count(q,c,true)))} عامل</summary>
+    <small>النقاط الحرجة: ${q.all} · قريبة من الطرق: ${q.road} · بعيدة: ${q.far}</small>
+    <table><tr><th>النوع</th><th>الأمانة</th><th>النعيم</th><th>شبه الجزيرة</th></tr>${names.map(n=>`<tr><th>${n}</th>${['الأمانة','شركة النعيم','شركة شبه الجزيرة'].map(c=>`<td>${q.eq[c]?.[n]||0}</td>`).join('')}</tr>`).join('')}</table></details>`;
+  }).join('');
+}
+
 export function renderEquipment(sel,onChange){
   selected=sel;
   const box=document.getElementById('eqTable'), r=rows(), eq=r.filter(x=>x[0]!==MEN), men=r.filter(x=>x[0]===MEN), ids=[...selected];
@@ -59,7 +109,7 @@ export function renderEquipment(sel,onChange){
   box.innerHTML=`<div class="em-kpi"><span style="--k:#087f73"><b>${sum(eq.map(x=>pick(x[1])))}</b><em>معدة</em></span><span style="--k:#4f46e5"><b>${sum(men.map(x=>pick(x[1])))}</b><em>عامل</em></span></div>
   <div class="em-co">${['الكل',...Object.keys(BY_CO)].map(c=>`<button class="${c===company?'on':''}" data-c="${c}" style="--k:${CO_COLOR[c]||'#087f73'}">${c}</button>`).join('')}</div>
   <table><tr><th>المعدة</th>${ZONES.map((n,z)=>`<th class="${selected.has(z)?'':'dim'}">${n}</th>`).join('')}<th>الإجمالي</th></tr>
-  ${r.map(([t,v])=>`<tr><th>${t}</th>${v.map((n,z)=>cell(n,z,Math.max(...v,1))).join('')}<td class="sumc">${pick(v)}</td></tr>`).join('')}</table>`;
+  ${r.map(([t,v])=>`<tr><th>${t}</th>${v.map((n,z)=>cell(n,z,Math.max(...v,1))).join('')}<td class="sumc">${pick(v)}</td></tr>`).join('')}</table>`+siteTables();
   box.querySelectorAll('button').forEach(b=>b.onclick=()=>{company=b.dataset.c;onChange()});
 }
 

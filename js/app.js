@@ -1,4 +1,4 @@
-import {renderEquipment,renderTunnels,renderTunnelEquipment,zoneTotals,setCompany,getCompany} from './equipment.js';
+import {renderEquipment,renderTunnels,renderTunnelEquipment,distribute,siteSummary,zoneTotals,setCompany,getCompany} from './equipment.js';
 import {openLightbox} from './lightbox.js';
 // تحميل البيانات من مجلد data (يحتاج تشغيل المشروع عبر Live Server)
 const [meta,pts,mun,roadsGj,PR,CON,rainTrapsGj,wadiNetworkGj,tunnelsGj,tunnelDetails,PD,REPD]=await Promise.all(
@@ -105,6 +105,7 @@ const near=(ref,list)=>list.reduce((b,q)=>{const d=hav(ref,q);return !b||d<b.d?{
 PR.forEach(p=>p.sup=near(p,PR.filter(q=>q.s!=p.s)));
 const SUP=SEC.map((_,s)=>{const m=PR.filter(p=>p.s==s),a=m.length?m:P.filter(p=>p.s==s);
   const ref={x:a.reduce((t,p)=>t+p.x,0)/a.length,y:a.reduce((t,p)=>t+p.y,0)/a.length};return near(ref,PR.filter(q=>q.s!=s))});
+distribute(PR,P,roadsGj);
 const conName=n=>(CON[n]||{}).contractor||'';
 const $=id=>document.getElementById(id);
 function renderHeaderDate(){
@@ -692,7 +693,8 @@ function update(fit){
   if(!tunnelMode)PF.forEach(p=>{
     const sp=p.sup;let line;
     L.marker([p.y,p.x],{zIndexOffset:1000,icon:L.divIcon({className:'',html:'<div class="eq">🚛</div>',iconSize:[34,34],iconAnchor:[17,17]})})
-     .bindPopup(`<b>${p.id}</b> <span class="pill" style="background:${PROP.c};color:#fff">مقترح</span><br>${PROP.n}<br>القطاع: ${SEC[p.s].n}<br>المقاول المسؤول: ${conName(SEC[p.s].n)||'لم يُحدَّد بعد'}<br>${sp?`الأقرب للمساندة: ${sp.q.id} – ${SEC[sp.q.s].n} (${sp.d.toFixed(1)} كم)<br>مقاول المساندة: ${conName(SEC[sp.q.s].n)||'لم يُحدَّد بعد'}<br>`:''}الإحداثيات: ${p.y}, ${p.x}<br><a target="_blank" href="https://www.google.com/maps?q=${p.y},${p.x}">فتح الموقع في خرائط جوجل</a>`)
+     .bindTooltip(siteSummary(p.id),{direction:'top',offset:[0,-16]})
+      .bindPopup(`<b>${p.id}</b> <span class="pill" style="background:${PROP.c};color:#fff">مقترح</span><br>${PROP.n}<br>القطاع: ${SEC[p.s].n}<br>المقاول المسؤول: ${conName(SEC[p.s].n)||'لم يُحدَّد بعد'}<br>${sp?`الأقرب للمساندة: ${sp.q.id} – ${SEC[sp.q.s].n} (${sp.d.toFixed(1)} كم)<br>مقاول المساندة: ${conName(SEC[sp.q.s].n)||'لم يُحدَّد بعد'}<br>`:''}الإحداثيات: ${p.y}, ${p.x}<br><a target="_blank" href="https://www.google.com/maps?q=${p.y},${p.x}">فتح الموقع في خرائط جوجل</a>`)
      .on('popupopen',()=>{if(sp)line=L.polyline([[p.y,p.x],[sp.q.y,sp.q.x]],{color:PROP.c,weight:4,dashArray:'9 7'}).addTo(map)})
      .on('popupclose',()=>{if(line)map.removeLayer(line)}).addTo(propLayer)});
   // البلاغات: لا تظهر إلا بعد الضغط على زر «البلاغات» (وتتبع القطاعات المحددة)
