@@ -1,5 +1,5 @@
 // الصق رابط Web app (آخره /exec) بين علامتي التنصيص
-self.CRITICAL_API_BASE = 'https://script.google.com/macros/s/AKfycbxIOKRnH-gJd7t_D_5RSb4ryBujlNMMFcKE2SF3WUKlGYOmVRkEoBWlE9Mc4HYnQMgK/exec';
+self.CRITICAL_API_BASE = 'https://script.google.com/macros/s/AKfycbwjycA9cJqvlgzBMs2h9AwX5jTKotLu8NcJ52T2Mg4x5Jlke9PYxsa4tcxjvB1keW0/exec';
 
 (() => {
   const base = self.CRITICAL_API_BASE;
