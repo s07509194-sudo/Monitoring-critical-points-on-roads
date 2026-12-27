@@ -7,3 +7,11 @@
 .eqc .opt{font-size:15px}
 .eqc .pop .rs{font-size:14px}
 .eqc .pop .rn{font-size:15px}
+
+/* قائمة مواقع المعدات والمصايد: خلفية فاتحة واضحة */
+#eq .dd{background:#e3f3f0!important;border:1px solid #2a9d8f!important;box-shadow:0 10px 24px rgba(8,80,70,.28)!important}
+#eq .dd .opt{background:#fff!important;color:#123b36!important;opacity:1!important}
+#eq .dd .opt *{color:#123b36!important}
+#eq .dd .opt.on{background:#c4e7e1!important}
+#eq .dd .opt:hover{background:#addcd4!important}
+#eq .dd .opt.dim{opacity:.6!important}

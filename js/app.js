@@ -495,7 +495,7 @@ document.getElementById('resetHeader').onclick=resetDashboard;
 // أول ضغطة تعزل النطاق، وبعدها كل ضغطة تشغّل نطاقًا أو تفصله بشكل مستقل
 function pick(set,i){if(set.size==SEC.length){set.clear();set.add(i)}else if(set.has(i)){set.delete(i);if(!set.size)SEC.forEach((_,k)=>set.add(k))}else set.add(i)}
 function toggleSector(i){if(selSec.size===SEC.length){selSec.clear();selSec.add(i)}else if(selSec.has(i)){selSec.delete(i)}else selSec.add(i)}
-const optRows=(kind,v,cs,set)=>SEC.map((s,i)=>`<div class="opt ${set.has(i)?'on':''} ${selSec.has(i)?'':'dim'}" data-k="${kind}" data-v="${v}" data-i="${i}" style="--c:${s.c}"><i class="ck"></i><span>${s.n}</span><b>${cs[i]}</b></div>`).join('');
+const optRows=(kind,v,cs,set)=>SEC.map((s,i)=>`<div class="opt ${set.has(i)?'on':''} ${kind==='e'||selSec.has(i)?'':'dim'}" data-k="${kind}" data-v="${v}" data-i="${i}" style="--c:${s.c}"><i class="ck"></i><span>${s.n}</span><b>${cs[i]}</b></div>`).join('');
 // عدّاد متحرك للأرقام (يبدأ من آخر قيمة معروضة)
 const lastVal={};let still=false,fresh=null;
 function countTo(el,key,to,suf='',instant){
@@ -529,7 +529,7 @@ function renderControls(){
   const ids=SEC.map((_,i)=>i).filter(i=>selEq.has(i));
   const nRep=REP.filter(repVis).length;
   $('eq').innerHTML=`<h3>البلاغات والمعدات والمصايد</h3>
-    <div class="lvl"><div class="chip ${showProp?'':'off'}" id="chipP" style="--k:${PROP.c}"><em></em><span>إظهار المواقع</span><b>${ne}</b><button class="car ${openDD.has('e')?'op':''}" data-dd="e" title="القطاعات">▾</button></div>${openDD.has('e')?`<div class="dd ${fresh=='e'?'anim':''}">${optRows('e',0,ce,selEq)}</div>`:''}</div>
+    <div class="lvl"><div class="chip ${showProp?'':'off'}" id="chipP" style="--k:${PROP.c}"><em></em><span>مواقع المعدات</span><b>${ne}</b><button class="car ${openDD.has('e')?'op':''}" data-dd="e" title="القطاعات">▾</button></div>${openDD.has('e')?`<div class="dd ${fresh=='e'?'anim':''}">${optRows('e',0,ce,selEq)}</div>`:''}</div>
     <button class="rep-btn ${showReports?'on':''}" id="repBtn" type="button" aria-pressed="${showReports}" title="${repOnly?'إخفاء البلاغات والرجوع للوضع العادي':'عرض البلاغات فقط على الخريطة'}"><span class="rep-ico" aria-hidden="true">${REP_GLYPH}</span><span class="rep-name">البلاغات</span><b class="rep-count">${nRep}</b></button>
     <button class="hydro-btn ${hydroOnly?'on':''}" id="hydroBtn" type="button" aria-pressed="${hydroOnly}" title="${hydroOnly?'إعادة كل طبقات الخريطة كما كانت':'عرض الأودية والمصايد'}"><span class="hydro-ico" aria-hidden="true">◈</span><span>الأودية والمصايد</span></button>`;
 
