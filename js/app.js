@@ -1,4 +1,4 @@
-import {renderEquipment,renderTunnels,renderTunnelEquipment,distribute,siteSummary,zoneTotals,setCompany,getCompany} from './equipment.js';
+import {renderEquipment,renderTunnels,renderTunnelEquipment,distribute,siteCounts,zoneTotals,setCompany,getCompany} from './equipment.js';
 import {openLightbox} from './lightbox.js';
 // تحميل البيانات من مجلد data (يحتاج تشغيل المشروع عبر Live Server)
 const [meta,pts,mun,roadsGj,PR,CON,rainTrapsGj,wadiNetworkGj,tunnelsGj,tunnelDetails,PD,REPD]=await Promise.all(
@@ -525,8 +525,8 @@ function renderControls(){
     return `<div class="lvl"><div class="chip ${selSev.has(v)?'':'off'}" data-v="${v}" style="--k:${s.c}"><em></em><span>${s.n}</span><b>${n}</b><button class="car ${openDD.has(k)?'op':''}" data-dd="${k}" title="القطاعات">▾</button></div>${openDD.has(k)?`<div class="dd ${fresh==k?'anim':''}">${optRows('v',v,cs,selMat[v])}</div>`:''}</div>`}).join('');
 
   // كارت البلاغات والمعدات: إظهار المواقع (بقائمة القطاعات) + زر «البلاغات»
-  const ne=ce.reduce((t,c,i)=>t+(selSec.has(i)&&selEq.has(i)?c:0),0);
-  const ids=SEC.map((_,i)=>i).filter(i=>selSec.has(i)&&selEq.has(i));
+  const ne=ce.reduce((t,c,i)=>t+(selEq.has(i)?c:0),0);
+  const ids=SEC.map((_,i)=>i).filter(i=>selEq.has(i));
   const nRep=REP.filter(repVis).length;
   $('eq').innerHTML=`<h3>البلاغات والمعدات والمصايد</h3>
     <div class="lvl"><div class="chip ${showProp?'':'off'}" id="chipP" style="--k:${PROP.c}"><em></em><span>إظهار المواقع</span><b>${ne}</b><button class="car ${openDD.has('e')?'op':''}" data-dd="e" title="القطاعات">▾</button></div>${openDD.has('e')?`<div class="dd ${fresh=='e'?'anim':''}">${optRows('e',0,ce,selEq)}</div>`:''}</div>
@@ -544,7 +544,7 @@ function renderControls(){
     $('c1')?.closest('.panel')?.scrollIntoView({behavior:'smooth',block:'center'});
   };
   $('hydroBtn').onclick=toggleHydroOnly;
-  $('chipP').onclick=()=>{exitRepOnly();showProp=!showProp;if(showProp)propAutoOff=false;update(true)};
+  $('chipP').onclick=()=>{exitRepOnly();showProp=propAutoOff?true:!showProp;if(showProp)propAutoOff=false;update(true)};
   document.querySelectorAll('.car,.pbtn').forEach(b=>b.onclick=ev=>{ev.stopPropagation();const k=b.dataset.dd,was=openDD.has(k);openDD.clear();if(!was){openDD.add(k);fresh=k}still=true;renderControls();still=false;fresh=null});
   document.querySelectorAll('.opt').forEach(o=>o.onclick=()=>{const i=+o.dataset.i;exitRepOnly();
     if(o.dataset.k=='v'){const v=+o.dataset.v;pick(selMat[v],i);selSev.add(v);closeSupportLayers()}else{pick(selEq,i);showProp=true;propAutoOff=false}update(true);flash(i)});
@@ -689,12 +689,11 @@ function update(fit){
     if(!map.hasLayer(roads))roads.addTo(map);if(!map.hasLayer(wadiNetwork))wadiNetwork.addTo(map);
     if(!roadMode&&!rainTrapsAutoOff&&!map.hasLayer(rainTraps))rainTraps.addTo(map);
   }
-  const PF=(showProp&&!repOnly&&!hydroOnly)?PR.filter(p=>selSec.has(p.s)&&selEq.has(p.s)):[];countTo($('k4'),'k4',PF.length);
+  const PF=(showProp&&!repOnly&&!hydroOnly)?PR.filter(p=>selEq.has(p.s)):[];countTo($('k4'),'k4',PF.length);
   if(!tunnelMode)PF.forEach(p=>{
     const sp=p.sup;let line;
     L.marker([p.y,p.x],{zIndexOffset:1000,icon:L.divIcon({className:'',html:'<div class="eq">🚛</div>',iconSize:[34,34],iconAnchor:[17,17]})})
-     .bindTooltip(siteSummary(p.id),{direction:'top',offset:[0,-16]})
-      .bindPopup(`<b>${p.id}</b> <span class="pill" style="background:${PROP.c};color:#fff">مقترح</span><br>${PROP.n}<br>القطاع: ${SEC[p.s].n}<br>المقاول المسؤول: ${conName(SEC[p.s].n)||'لم يُحدَّد بعد'}<br>${sp?`الأقرب للمساندة: ${sp.q.id} – ${SEC[sp.q.s].n} (${sp.d.toFixed(1)} كم)<br>مقاول المساندة: ${conName(SEC[sp.q.s].n)||'لم يُحدَّد بعد'}<br>`:''}الإحداثيات: ${p.y}, ${p.x}<br><a target="_blank" href="https://www.google.com/maps?q=${p.y},${p.x}">فتح الموقع في خرائط جوجل</a>`)
+     .bindPopup(`<div dir="rtl" style="min-width:250px;line-height:1.8"><div style="font-size:16px"><b>${p.id}</b> <span class="pill" style="background:${PROP.c};color:#fff">مقترح</span></div><b>${PROP.n}</b>${siteCounts(p.id)}<hr style="border:0;border-top:1px solid #8884;margin:8px 0">القطاع: <b>${SEC[p.s].n}</b><br>${sp?`الأقرب للمساندة: <b>${sp.q.id}</b> – ${SEC[sp.q.s].n} (${sp.d.toFixed(1)} كم)<br>`:''}الإحداثيات: <span dir="ltr">${p.y}, ${p.x}</span><br><a target="_blank" href="https://www.google.com/maps?q=${p.y},${p.x}">فتح الموقع في خرائط جوجل</a></div>`,{maxWidth:320})
      .on('popupopen',()=>{if(sp)line=L.polyline([[p.y,p.x],[sp.q.y,sp.q.x]],{color:PROP.c,weight:4,dashArray:'9 7'}).addTo(map)})
      .on('popupclose',()=>{if(line)map.removeLayer(line)}).addTo(propLayer)});
   // البلاغات: لا تظهر إلا بعد الضغط على زر «البلاغات» (وتتبع القطاعات المحددة)

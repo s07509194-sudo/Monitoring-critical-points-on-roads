@@ -86,9 +86,11 @@ export function distribute(sites,points,roads){
   });
 }
 const count=(q,c,men)=>sum(Object.entries(q.eq[c]||{}).filter(([n])=>(n===MEN)===men).map(e=>e[1]));
-export function siteSummary(id){
+export function siteCounts(id){
   const q=SITES.find(s=>s.id===id);if(!q)return '';
-  return `<b>${q.id}</b> · نطاق ${ZONES[q.s]}<br>معدات الأمانة: <b>${count(q,'الأمانة',false)}</b><br>معدات المقاولين: <b>${count(q,'شركة النعيم',false)+count(q,'شركة شبه الجزيرة',false)}</b><br>العمال: <b>${sum(Object.keys(BY_CO).map(c=>count(q,c,true)))}</b>`;
+  const am=count(q,'الأمانة',false),nm=count(q,'شركة النعيم',false),jz=count(q,'شركة شبه الجزيرة',false),men=sum(Object.keys(BY_CO).map(c=>count(q,c,true)));
+  const box=(n,label,color)=>`<div style="flex:1;border:1px solid ${color};border-radius:8px;padding:6px 4px;text-align:center"><b style="display:block;font-size:20px;color:${color}">${n}</b>${label}</div>`;
+  return `<div style="display:flex;gap:6px;margin:10px 0 4px">${box(am,'معدات الأمانة','#7c3aed')}${box(nm+jz,'معدات المقاولين','#d98e04')}${box(men,'العمال','#087f73')}</div><div style="text-align:center;font-size:11px;opacity:.75">النعيم ${nm} · شبه الجزيرة ${jz}</div>`;
 }
 function siteTables(){
   const cos=Object.keys(BY_CO);
