@@ -31,9 +31,9 @@ const selMat=[0,1,2].map(()=>new Set(SEC.map((_,i)=>i)));   // لكل مستوى
 const selEq=new Set(SEC.map((_,i)=>i));                      // القطاعات المحددة لمواقع تجمع المعدات
 const openDD=new Set();                                       // القوائم المنسدلة المفتوحة
 let fieldSeverityPoints=[];                                   // النقاط الخارجية المعتمدة، بصيغة مبسطة للعدادات والرسوم
-const REPORT_STATUS_LABELS=['بلاغ جاري','بلاغ مفتوح','بلاغ مغلق'];
-const REPORT_STATUS_COLORS=['#3b82f6','#f59e0b','#10b981'];
-const REPORT_STATUS_ORDER=[1,0,2]; // ترتيب العرض في المخطط: بلاغ جاري (أزرق) أولًا على اليمين، ثم بلاغ مفتوح، ثم بلاغ مغلق — مقابل الفهارس الدلالية [مفتوح=0، جاري=1، مغلق=2]
+const REPORT_STATUS_LABELS=['بلاغ مفتوح','بلاغ جاري','بلاغ مغلق'];
+const REPORT_STATUS_COLORS=['#f59e0b','#3b82f6','#10b981'];
+const REPORT_STATUS_ORDER=[0,1,2]; // مع عقارب الساعة من أعلى: مفتوح (يمين)، جاري (أسفل)، مغلق (يسار)
 const SEASON_INDICATORS=[
   {title:'إغلاق البلاغات',target:'المستهدف ≥ 90% خلال 24 ساعة',icon:'✓',color:'#159a82',detail:'نسبة البلاغات المغلقة من إجمالي البلاغات الحالية.'},
   {title:'زمن الاستجابة',target:'المستهدف ≤ 20 دقيقة للفئة أ',icon:'⌁',color:'#2774d8',detail:'مؤشر متابعة الاستجابة الميدانية، ويصبح أدق عند تسجيل وقت البلاغ والوصول.'},
@@ -74,10 +74,7 @@ function explicitReportStatus(row){
   return null;
 }
 function reportStatusCounts(){
-  const explicit=REP.map(explicitReportStatus);
-  if(explicit.some(v=>v!==null))return explicit.reduce((a,v)=>{if(v!==null)a[v]++;return a},[0,0,0]);
-  // لا يوجد حقل حالة في ملف البلاغات الحالي؛ نستخدم التقسيم المطلوب كقيمة افتراضية قابلة للاستبدال عند وصول الحالة من المصدر.
-  return [Math.min(26,REP.length),Math.min(31,Math.max(REP.length-26,0)),Math.max(REP.length-57,0)];
+  return sheetStatus||[0,0,0]; // من شيت البلاغات: [مفتوح، جاري، مغلق]
 }
 // حساب المسافة التقريبية بالمتر بين نقطة ومقطع طريق، مع إسقاط الإحداثيات على سطح محلي
 const roadSegments=D.roads.features.flatMap(f=>{
@@ -290,7 +287,7 @@ Chart.register({
     const di=opt.defaultIndex,hasHov=hov>=0&&vals[hov]>0,hasDef=di!=null&&vals[di]>0;
     // centerMode:'selected' → المنتصف يعرض الإجمالي في الحالة العادية، ويتحول للقطاع المحدّد (بالضغط) فقط؛ والمرور بالمؤشر يؤثر على سُمك القطعة لا على المنتصف
     const cm=opt.centerMode==='selected',sel=opt.selectedIndex,hasSel=cm&&sel!=null&&vals[sel]>0;
-    const showSeg=cm?hasSel:(hasHov||hasDef),cIdx=cm?sel:(hasHov?hov:hasDef?di:big),focus=hasHov?hov:cm?(hasSel?sel:big):hasDef?di:big;
+    const showSeg=cm?hasSel:(hasHov||hasDef),cIdx=cm?sel:(hasHov?hov:hasDef?di:big),focus=hasHov?hov:cm?(hasSel?sel:(opt.focusIndex??big)):hasDef?di:big;
     const k=1-Math.exp(-dt*24);let moving=false;
     vals.forEach((_,i)=>{const t=i===focus?1:0;if(st.th[i]==null)st.th[i]=0;st.th[i]+=(t-st.th[i])*k;if(Math.abs(t-st.th[i])>.004)moving=true});
     const share=opt.shares&&showSeg,tgt=showSeg?vals[cIdx]:total;st.tot+=(tgt-st.tot)*(1-Math.exp(-dt*22));if(Math.abs(tgt-st.tot)>.4)moving=true;else st.tot=tgt;
@@ -368,7 +365,7 @@ Chart.register({id:'zoomFix',beforeEvent(chart,args){
 const mk=(id,cfg)=>new Chart($(id),cfg);
 const ch={
  c1:mk('c1',{type:'doughnut',data:{labels:SEV.map(s=>s.n),datasets:[{data:[],backgroundColor:gl(SEVC,'d'),...edge}]},options:{cutout:'55%',layout:{padding:6},animation:{duration:1300,easing:'easeOutCubic',animateRotate:true,animateScale:true},plugins:{proDonut:{enabled:true,title:'إجمالي النقاط',colors:SEVC,centerMode:'selected'},legend:lgd(SEVC,false,true),tooltip:tip}}}),
- c3:mk('c3',{type:'doughnut',data:{labels:REPORT_STATUS_LABELS,datasets:[{data:[],backgroundColor:gl(REPORT_STATUS_COLORS,'d'),...edge}]},options:{cutout:'55%',layout:{padding:6},animation:{duration:1300,easing:'easeOutCubic',animateRotate:true,animateScale:true},plugins:{proDonut:{enabled:true,title:'إجمالي البلاغات',colors:REPORT_STATUS_COLORS,centerMode:'selected'},legend:lgd(REPORT_STATUS_COLORS),tooltip:tip}}}),
+ c3:mk('c3',{type:'doughnut',data:{labels:REPORT_STATUS_LABELS,datasets:[{data:[],backgroundColor:gl(REPORT_STATUS_COLORS,'d'),...edge}]},options:{cutout:'55%',layout:{padding:6},animation:{duration:1300,easing:'easeOutCubic',animateRotate:true,animateScale:true},plugins:{proDonut:{enabled:true,title:'إجمالي البلاغات',focusIndex:0,colors:REPORT_STATUS_COLORS,centerMode:'selected'},legend:lgd(REPORT_STATUS_COLORS),tooltip:tip}}}),
  c5:mk('c5',{type:'line',data:{labels:[],datasets:[{label:'درجة الحرارة',data:[],borderColor:'#087f73',backgroundColor:'rgba(8,127,115,.16)',fill:true,tension:.38,pointRadius:3,pointHoverRadius:6,pointBackgroundColor:'#fff',pointBorderWidth:2,pointBorderColor:'#087f73',yAxisID:'temp'},{label:'احتمال الهطول',data:[],borderColor:'#4b8fe8',backgroundColor:'rgba(75,143,232,.10)',fill:true,tension:.38,pointRadius:2,pointHoverRadius:5,pointBackgroundColor:'#fff',pointBorderWidth:2,pointBorderColor:'#4b8fe8',yAxisID:'rain'}]},options:{interaction:{mode:'index',intersect:false},animation:{duration:850,easing:'easeOutCubic'},scales:{x:{grid:{display:false},ticks:{maxRotation:0,autoSkip:true,maxTicksLimit:8}},temp:{position:'right',title:{display:true,text:'°م'},grid:{color:'rgba(21,83,77,.15)'}},rain:{position:'left',min:0,max:100,title:{display:true,text:'هطول %'},ticks:{callback:v=>v+'%'},grid:{display:false}}},plugins:{legend:{position:'bottom',rtl:true,labels:{usePointStyle:true,boxWidth:8,font:{size:11,weight:'800'}}},tooltip:{...tip,callbacks:{label:c=>c.datasetIndex===0?` الحرارة: ${c.parsed.y}°م`:` احتمال الهطول: ${c.parsed.y}%`}}}}})
 	};
 Object.values(ch).forEach(c=>{if(c.options.scales)Object.values(c.options.scales).forEach(s=>{s.grid={...(s.grid||{}),display:true,color:'rgba(21,83,77,.24)',lineWidth:1};s.border={...(s.border||{}),color:'rgba(21,83,77,.34)'}})});
@@ -1060,3 +1057,31 @@ async function loadFieldPoints() {
 }
 loadFieldPoints();
 setInterval(loadFieldPoints, 15000);
+
+
+// ---------- حالة البلاغات من Google Sheet (المعرفات M1, M2 ...) ----------
+var sheetStatus;
+const STATUS_SHEET='https://docs.google.com/spreadsheets/d/18AsErWYAiBJQsnS4_BpFJ7JMX_Ro0NdHVJ876fMXrcE/gviz/tq?gid=1164566564&headers=1';
+const arNorm=v=>String(v??'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/\s+/g,' ').trim();
+window.onStatusSheet=res=>{
+  if(res.status==='error')return console.warn('تعذر قراءة شيت الحالة',res.errors);
+  const cols=res.table.cols.map(c=>arNorm(c.label)),idCol=cols.findIndex(c=>c.toUpperCase()==='ID'),stCol=cols.indexOf(arNorm('الحالة'));
+  if(idCol<0||stCol<0)return console.warn('لم يتم العثور على عمود ID أو الحالة',cols);
+  const counts=[0,0,0];
+  res.table.rows.forEach(r=>{
+    if(!/^M\s*-?\s*\d+$/i.test(String(r.c[idCol]?.v??'').trim()))return;
+    const s=arNorm(r.c[stCol]?.v);if(!s)return;
+    counts[s==='جديد'?0:s===arNorm('تمت المعالجة')?2:1]++;
+  });
+  sheetStatus=counts;
+  const total=counts[0]+counts[1]+counts[2];
+  ch.c3.data.datasets[0].data=REPORT_STATUS_ORDER.map(k=>counts[k]);
+  ch.c3.options.plugins.proDonut.base=total;ch.c3.update();
+};
+function loadStatusSheet(){
+  const s=document.createElement('script');
+  s.src=`${STATUS_SHEET}&tqx=responseHandler:onStatusSheet&_=${Date.now()}`;
+  s.onload=s.onerror=()=>s.remove();
+  document.head.appendChild(s);
+}
+loadStatusSheet();setInterval(loadStatusSheet,60000);
