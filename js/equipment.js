@@ -93,13 +93,13 @@ export function siteCounts(id){
   return `<div style="display:flex;gap:6px;margin:10px 0 4px">${box(am,'معدات الأمانة','#7c3aed')}${box(nm+jz,'معدات المقاولين','#d98e04')}${box(men,'العمال','#087f73')}</div><div style="text-align:center;font-size:11px;opacity:.75">النعيم ${nm} · شبه الجزيرة ${jz}</div>`;
 }
 function siteTables(){
-  const cos=Object.keys(BY_CO);
+  const cos=company==='الكل'?Object.keys(BY_CO):[company];
   return `<h4>توزيع مواقع التمركز (اضغط على الموقع للتفاصيل)</h4>`+SITES.filter(q=>selected.has(q.s)).map(q=>{
     const names=[...new Set(cos.flatMap(c=>Object.keys(q.eq[c]||{})))].filter(n=>cos.some(c=>q.eq[c]?.[n]));
     names.sort((a,b)=>(a===MEN)-(b===MEN));
     return `<details><summary><b>${q.id}</b> · ${ZONES[q.s]} · ${sum(cos.map(c=>count(q,c,false)))} معدة · ${sum(cos.map(c=>count(q,c,true)))} عامل</summary>
     <small>النقاط الحرجة: ${q.all} · قريبة من الطرق: ${q.road} · بعيدة: ${q.far}</small>
-    <table><tr><th>النوع</th><th>الأمانة</th><th>النعيم</th><th>شبه الجزيرة</th></tr>${names.map(n=>`<tr><th>${n}</th>${['الأمانة','شركة النعيم','شركة شبه الجزيرة'].map(c=>`<td>${q.eq[c]?.[n]||0}</td>`).join('')}</tr>`).join('')}</table></details>`;
+    <table><tr><th>النوع</th>${cos.map(c=>`<th>${c.replace('شركة ','')}</th>`).join('')}</tr>${names.map(n=>`<tr><th>${n}</th>${cos.map(c=>`<td>${q.eq[c]?.[n]||0}</td>`).join('')}</tr>`).join('')}</table></details>`;
   }).join('');
 }
 

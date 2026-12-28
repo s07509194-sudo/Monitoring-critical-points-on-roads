@@ -386,7 +386,7 @@ function pickCo(i){
     return;
   }
   if(selCo.size===1&&selCo.has(i)){CO.forEach((_,k)=>selCo.add(k));setCompany('الكل')}
-  else{selCo.clear();selCo.add(i);setCompany(CO[i].eq);closeSupportLayers()}
+  else{if(i===0)roadMode=false;selCo.clear();selCo.add(i);setCompany(CO[i].eq);closeSupportLayers()}
   update(true);
 }
 // شركات الأنفاق: لا تعمل إلا داخل وضع الأنفاق، وتبدّل جدول المعدات إلى ملخص الشركة المختارة.
@@ -477,7 +477,7 @@ function renderRoadCard(){
   const roadCount=P.filter(p=>baseVis(p)&&nearAxialRoad(p)).length;
   $('roadCard').innerHTML=`<div class="road-title"><span class="road-icon" aria-hidden="true"><i></i></span><div><h3>الطرق المحورية</h3></div></div><div class="road-points"><span class="road-count-label">عدد</span><b class="road-count-value">${roadCount}</b></div><div class="road-total"><span>الطول</span><strong>${km.toFixed(2)} <small>كم</small></strong></div><div class="road-actions"><button id="all" type="button">إظهار الكل</button><button id="none" type="button">إخفاء الكل</button></div>`;
   $('roadCard').classList.toggle('active',roadMode);
-  $('roadCard').onclick=()=>{exitRepOnly();if(roadMode){roadMode=false;resetDashboard();return}roadMode=true;insightFilter=null;update(true);setInsight('نقاط الطرق المحورية ضمن نطاق 70 مترًا',P.filter(vis));};
+  $('roadCard').onclick=()=>{exitRepOnly();if(roadMode){roadMode=false;CO.forEach((_,i)=>selCo.add(i));setCompany('الكل');resetDashboard();return}roadMode=true;tunnelMode=false;selTunnel=null;tunnelCompanyMode=null;styleTunnels();document.body.classList.remove('tunnel-focus');selCo.clear();selCo.add(1);setCompany(CO[1].eq);insightFilter=null;update(true);setInsight('نقاط الطرق المحورية ضمن نطاق 70 مترًا',P.filter(vis));};
 }
 function renderTunnelCard(){
   const total=D.tunnels.features.length;
@@ -663,7 +663,7 @@ function renderEqPanel(){
 }
 function update(fit){
   const F=(tunnelMode||repOnly||hydroOnly)?[]:P.filter(vis);
-  const displayF=F.concat((tunnelMode||repOnly||hydroOnly)?[]:fieldSeverityPoints);
+  const displayF=F.concat((tunnelMode||repOnly||hydroOnly)?[]:fieldSeverityPoints.filter(p=>selCo.size!==1||p.contractor===CO[[...selCo][0]].eq));
   renderControls();
   renderSeasonIndicators();
   renderTunnelCard();
