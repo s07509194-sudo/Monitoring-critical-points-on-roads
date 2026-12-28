@@ -657,7 +657,7 @@ function renderEqPanel(){
     if(tunnelCompanyMode)renderTunnelEquipment(items,tunnelCompanyMode);
     else renderTunnels(items,selTunnel,{onSelect:i=>selectTunnel(i,false),onBack:()=>{selTunnel=null;styleTunnels();update(true)}});
   }else{
-    if(h)h.textContent='معدات الطوارئ';
+    if(h)h.textContent=getCompany()==='الكل'?'معدات الطوارئ':`معدات الطوارئ – ${getCompany()}`;
     renderEquipment(selSec,()=>update(false));
   }
 }
